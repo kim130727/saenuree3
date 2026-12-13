@@ -1,0 +1,14 @@
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Python / Django
+__pycache__/
+*.py[oc]
+*.pyc
+.venv/
+.env
+backend/db.sqlite3
+backend/logs/
+backend/media/workspace_storage/
+backups/
