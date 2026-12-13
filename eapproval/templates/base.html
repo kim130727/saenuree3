@@ -1,0 +1,69 @@
+<!-- templates/base.html -->
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}전자결재{% endblock %}</title>
+
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/base.css' %}" />
+</head>
+
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a href="{% url 'approvals:home' %}"><strong>전자결재</strong></a>
+        <a class="btn" href="{% url 'approvals:doc_list' %}">내 문서함</a>
+        <a class="btn" href="{% url 'approvals:inbox' %}">결재함</a>
+
+        <!-- ✅ received 링크 통일: approvals:received -->
+        <a class="btn" href="{% url 'approvals:received' %}">수신함</a>
+
+        <!-- ✅ 추가: 완료함 / 반려함 -->
+        <a class="btn" href="{% url 'approvals:completed' %}">완료함</a>
+        <a class="btn" href="{% url 'approvals:rejected' %}">반려함</a>
+
+        <a class="btn btn-primary" href="{% url 'approvals:doc_create' %}">문서 상신</a>
+
+        <span class="spacer"></span>
+
+        {% if user.is_authenticated %}
+          <div class="profile-wrap">
+            <span class="muted">
+              안녕하세요, <strong>{{ user.profile.display_name|default:user.username }}</strong>님
+            </span>
+
+            <a href="{% url 'accounts:profile_detail' %}" class="profile-btn" aria-label="내 프로필">
+              <span class="profile-avatar">
+                {{ user.profile.display_name|default:user.username|slice:":1" }}
+              </span>
+            </a>
+          </div>
+        {% else %}
+          <a class="btn" href="{% url 'accounts:login' %}">로그인</a>
+          <a class="btn btn-primary" href="{% url 'accounts:signup' %}">회원가입</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="msg {% if message.tags %}{{ message.tags }}{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+
+    <footer class="muted">
+      <div>© 새누리3교회 운영위</div>
+    </footer>
+  </main>
+
+</body>
+</html>

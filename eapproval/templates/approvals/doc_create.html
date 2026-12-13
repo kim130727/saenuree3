@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}문서 상신 | 전자결재{% endblock %}
+
+{% block content %}
+  <link rel="stylesheet" href="{% static 'css/doc_create.css' %}">
+
+  <div class="card doc-create-card">
+    <h2 class="doc-create-title">문서 상신</h2>
+
+    <form method="post" enctype="multipart/form-data" class="doc-create-form">
+      {% csrf_token %}
+      {{ form.submit_token }}
+
+      {% if form.non_field_errors %}
+        <div class="msg error">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <div class="field">
+        <label for="{{ form.title.id_for_label }}">제목</label>
+        {{ form.title }}
+        {% if form.title.errors %}<div class="help help-error">{{ form.title.errors }}</div>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="{{ form.content.id_for_label }}">내용</label>
+        {{ form.content }}
+        {% if form.content.errors %}<div class="help help-error">{{ form.content.errors }}</div>{% endif %}
+      </div>
+
+      <div class="grid doc-create-grid">
+        <div class="field">
+          <label for="{{ form.consultants.id_for_label }}">협의자</label>
+
+          <div class="pickbox" id="consultantsBox">
+            <ul>
+              {% for cb in form.consultants %}
+                <li>{{ cb }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <div class="help">여러 명을 선택하면 동시에 협의가 진행됩니다.</div>
+          {% if form.consultants.errors %}<div class="help help-error">{{ form.consultants.errors }}</div>{% endif %}
+        </div>
+
+        <div class="field">
+          <label for="{{ form.approvers.id_for_label }}">결재자(순서대로)</label>
+
+          <div class="pickbox" id="approversBox" data-sortable="approvers">
+            <ul>
+              {% for cb in form.approvers %}
+                <li>{{ cb }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          <div class="help">{{ form.approvers.help_text }}</div>
+          {% if form.approvers.errors %}<div class="help help-error">{{ form.approvers.errors }}</div>{% endif %}
+
+          <input type="hidden" name="approvers_order" id="id_approvers_order" value="">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="{{ form.receivers.id_for_label }}">수신/열람자</label>
+
+        <div class="pickbox" id="receiversBox">
+          <ul>
+            {% for cb in form.receivers %}
+              <li>{{ cb }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <div class="help">문서 완료 후 열람 대상자입니다.</div>
+        {% if form.receivers.errors %}<div class="help help-error">{{ form.receivers.errors }}</div>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="{{ form.files.id_for_label }}">첨부파일</label>
+        {{ form.files }}
+        <div class="help">여러 파일 선택 가능</div>
+        {% if form.files.errors %}<div class="help help-error">{{ form.files.errors }}</div>{% endif %}
+      </div>
+
+      <div class="row doc-create-actions">
+        <button class="btn btn-primary" id="submitBtn" type="submit">
+          <span id="submitText">상신하기</span>
+          <span id="submitSpinner" class="submit-spinner">⏳</span>
+        </button>
+        <a class="btn" href="{% url 'approvals:home' %}">취소</a>
+      </div>
+    </form>
+  </div>
+
+  <script src="{% static 'js/doc_create.js' %}"></script>
+{% endblock %}

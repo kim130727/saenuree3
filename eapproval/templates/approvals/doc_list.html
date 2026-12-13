@@ -1,0 +1,83 @@
+<!-- templates/approvals/doc_list.html -->
+{% extends "base.html" %}
+{% block title %}{{ title }} | 전자결재{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between; align-items:center;">
+      <h2 style="margin:0;">{{ title }}</h2>
+      <a class="btn btn-primary" href="{% url 'approvals:doc_create' %}">문서 상신</a>
+    </div>
+
+    <div class="row" style="margin-top:12px; gap:8px; flex-wrap:wrap;">
+      {% if csv_export_url and csv_kind %}
+        <a class="btn" href="{% url csv_export_url csv_kind %}">CSV 저장</a>
+      {% elif title == "내 문서함" %}
+        <a class="btn" href="{% url 'approvals:documents_export_csv' %}">CSV 저장</a>
+      {% endif %}
+    </div>
+
+    <div style="margin-top:12px;" class="table-wrap">
+      <table class="table doc-table">
+        <colgroup>
+          <col style="width:96px;">
+          <col style="width:auto;">
+          <col style="width:140px;">
+          <col style="width:140px;">
+        </colgroup>
+
+        <thead>
+          <tr>
+            <th>상태</th>
+            <th>제목</th>
+            <th>작성자</th>
+            <th>수정</th>
+          </tr>
+        </thead>
+
+        <tbody>
+        {% for doc in docs %}
+          <tr>
+            <td>
+              <span class="badge">{{ doc.get_status_display }}</span>
+            </td>
+
+            <td>
+              <a href="{% url 'approvals:doc_detail' doc.id %}" style="display:inline-block;">
+                {{ doc.title }}
+              </a>
+
+              <div class="muted" style="font-size:12px; margin-top:4px;">
+                문서번호 {{ doc.id }} ·
+                {{ doc.progress_text|default:"진행 상태 확인 필요" }}
+              </div>
+            </td>
+
+            <td>
+              {% if doc.created_by and doc.created_by.profile and doc.created_by.profile.display_name %}
+                {{ doc.created_by.profile.display_name }}
+              {% elif doc.created_by %}
+                {{ doc.created_by.username }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+
+            <td class="muted">
+              {% if doc.updated_at %}
+                {{ doc.updated_at|date:"Y-m-d H:i" }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="muted">문서가 없습니다.</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

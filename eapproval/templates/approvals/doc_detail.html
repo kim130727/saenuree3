@@ -1,0 +1,290 @@
+<!-- templates/approvals/doc_detail.html -->
+{% extends "base.html" %}
+
+{% block title %}문서 상세 | 전자결재{% endblock %}
+
+{% block content %}
+<div class="card">
+
+  <!-- 문서 제목 -->
+  <div class="row" style="justify-content:space-between; align-items:center;">
+    <h2 style="margin:0;">{{ doc.title }}</h2>
+    <span class="badge">{{ doc.get_status_display }}</span>
+  </div>
+
+  <!-- 상태 설명 -->
+  <div class="muted" style="margin-top:8px; line-height:1.5;">
+    {% if doc.status == "COMPLETED" %}
+      이 문서는 모든 결재가 완료되었습니다.
+    {% elif doc.status == "REJECTED" %}
+      이 문서는 반려되었습니다.
+    {% elif doc.status == "IN_PROGRESS" %}
+      {% if current_stage == "CONSULT" %}
+        현재 협의 단계가 진행 중입니다.
+        {% if current_lines %}
+          (대기 {{ current_lines|length }}명)
+        {% endif %}
+      {% elif current_stage == "APPROVE" and current_line %}
+        현재 {{ current_line.order }}번째 결재 단계가 진행 중입니다.
+      {% else %}
+        현재 결재가 진행 중입니다.
+      {% endif %}
+    {% elif doc.status == "SUBMITTED" %}
+      문서가 접수되어 결재가 시작됩니다.
+    {% elif doc.status == "DRAFT" %}
+      이 문서는 임시 저장 상태입니다.
+    {% endif %}
+  </div>
+
+  <!-- 문서 메타 -->
+  <div class="muted" style="margin-top:6px;">
+    <span class="mono">문서번호 {{ doc.id }}</span>
+    · 작성자
+      {% if doc.created_by and doc.created_by.profile and doc.created_by.profile.display_name %}
+        {{ doc.created_by.profile.display_name }}
+      {% elif doc.created_by %}
+        {{ doc.created_by.username }}
+      {% else %}
+        -
+      {% endif %}
+    · 생성 {{ doc.created_at|date:"Y-m-d H:i" }}
+    · 수정 {{ doc.updated_at|date:"Y-m-d H:i" }}
+  </div>
+
+  <hr>
+
+  <!-- 문서 내용 -->
+  <div style="white-space:pre-wrap; line-height:1.6;">
+    {{ doc.content }}
+  </div>
+
+</div>
+
+
+<!-- 결재 라인 -->
+<div class="card" style="margin-top:14px;">
+  <div class="row" style="justify-content:space-between; align-items:center;">
+    <h3 style="margin:0;">결재 라인</h3>
+
+    {% if doc.status == "IN_PROGRESS" %}
+      {% if current_stage == "CONSULT" %}
+        <span class="badge">현재 협의 진행 중</span>
+      {% elif current_stage == "APPROVE" and current_line %}
+        <span class="badge">현재 {{ current_line.order }}번째 결재 진행 중</span>
+      {% else %}
+        <span class="badge">진행 중</span>
+      {% endif %}
+    {% elif doc.status == "COMPLETED" %}
+      <span class="badge">결재 완료</span>
+    {% elif doc.status == "REJECTED" %}
+      <span class="badge">반려</span>
+    {% endif %}
+  </div>
+
+  <div class="table-wrap" style="margin-top:10px;">
+    <table class="table">
+      <thead>
+        <tr>
+          <th style="width:90px;">순서</th>
+          <th style="width:120px;">구분</th>
+          <th style="width:160px;">대상</th>
+          <th style="width:120px;">상태</th>
+          <th>의견</th>
+          <th style="width:160px;">처리시간</th>
+        </tr>
+      </thead>
+
+      <tbody>
+      {% for line in doc.lines.all %}
+        <tr
+          {% if doc.status == "IN_PROGRESS" and current_stage == "CONSULT" and line.role == "CONSULT" and line.decision == "PENDING" %}
+            style="background:#eff6ff;"
+          {% elif doc.status == "IN_PROGRESS" and current_stage == "APPROVE" and current_line and line.id == current_line.id %}
+            style="background:#eff6ff;"
+          {% endif %}
+        >
+          <td>
+            {{ line.order }}
+
+            {% if doc.status == "IN_PROGRESS" and current_stage == "CONSULT" and line.role == "CONSULT" and line.decision == "PENDING" %}
+              <div class="muted" style="font-size:12px; margin-top:4px;">현재 협의중</div>
+            {% elif doc.status == "IN_PROGRESS" and current_stage == "APPROVE" and current_line and line.id == current_line.id %}
+              <div class="muted" style="font-size:12px; margin-top:4px;">현재 진행중</div>
+            {% endif %}
+          </td>
+
+          <td>
+            <span class="badge">{{ line.get_role_display }}</span>
+          </td>
+
+          <td>
+            {% if line.user and line.user.profile and line.user.profile.display_name %}
+              {{ line.user.profile.display_name }}
+            {% elif line.user %}
+              {{ line.user.username }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+
+          <td>
+            <span class="badge">{{ line.get_decision_display }}</span>
+          </td>
+
+          <td class="muted">
+            {{ line.comment|default:"" }}
+          </td>
+
+          <td class="muted">
+            {% if line.acted_at %}
+              {{ line.acted_at|date:"Y-m-d H:i" }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="6" class="muted">결재 라인이 없습니다.</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+<!-- 첨부파일 -->
+<div style="margin-top:14px;">
+  <h3 style="margin:0 0 8px 0;">첨부파일</h3>
+
+  <div class="card">
+
+    {% if doc.attachments.all %}
+      <div class="row" style="justify-content:flex-end; margin-bottom:10px;">
+        <a class="btn" href="{% url 'approvals:attachments_zip' doc.id %}">
+          전체 다운로드(zip)
+        </a>
+      </div>
+    {% endif %}
+
+    {% for att in doc.attachments.all %}
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <div class="mono" style="font-size:13px;">
+          {{ att.file.name }}
+        </div>
+
+        <a class="btn" href="{% url 'approvals:attachment_download' att.id %}">
+          다운로드
+        </a>
+      </div>
+
+      {% if not forloop.last %}
+        <hr style="border:none; border-top:1px solid #eee; margin:10px 0;">
+      {% endif %}
+
+    {% empty %}
+      <div class="muted">첨부파일이 없습니다.</div>
+    {% endfor %}
+
+  </div>
+</div>
+
+
+<!-- 승인 / 반려 버튼 -->
+{% if can_act and doc.status == "IN_PROGRESS" %}
+<div class="card" style="margin-top:14px;">
+
+  <div class="muted" style="margin-bottom:10px; line-height:1.6;">
+    {% if current_stage == "CONSULT" %}
+      현재 단계: <strong>협의</strong><br>
+      현재 협의 대상:
+      <strong>
+        {% if request.user.profile and request.user.profile.display_name %}
+          {{ request.user.profile.display_name }}
+        {% else %}
+          {{ request.user.username }}
+        {% endif %}
+      </strong>
+    {% elif current_stage == "APPROVE" and current_line %}
+      현재 <strong>{{ current_line.order }}번째 결재 단계</strong> 처리자:
+      <strong>
+        {% if current_line.user and current_line.user.profile and current_line.user.profile.display_name %}
+          {{ current_line.user.profile.display_name }}
+        {% elif current_line.user %}
+          {{ current_line.user.username }}
+        {% else %}
+          -
+        {% endif %}
+      </strong>
+      · 구분:
+      <strong>{{ current_line.get_role_display }}</strong>
+    {% else %}
+      현재 처리 가능한 단계입니다.
+    {% endif %}
+  </div>
+
+  <form method="post" action="{% url 'approvals:act_approve' doc.id %}">
+    {% csrf_token %}
+    <textarea name="comment"
+              class="input"
+              rows="3"
+              placeholder="의견 (선택)"></textarea>
+
+    <div class="row" style="gap:8px; margin-top:8px;">
+      <button class="btn btn-primary" type="submit">
+        {% if current_stage == "CONSULT" %}
+          협의 완료
+        {% else %}
+          승인
+        {% endif %}
+      </button>
+    </div>
+  </form>
+
+  <form method="post"
+        action="{% url 'approvals:act_reject' doc.id %}"
+        style="margin-top:8px;">
+    {% csrf_token %}
+    <textarea name="comment"
+              class="input"
+              rows="3"
+              placeholder="반려 사유 (필수)"></textarea>
+
+    <div class="row" style="gap:8px; margin-top:8px;">
+      <button class="btn btn-danger" type="submit">
+        반려
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endif %}
+
+{% if can_withdraw or can_redraft %}
+<div class="card" style="margin-top:14px;">
+  <h3 style="margin-top:0;">기안자 작업</h3>
+  <div class="muted" style="margin-bottom:10px;">
+    {% if can_withdraw %}
+      상신된 문서를 회수해 임시 저장으로 돌릴 수 있습니다.
+    {% elif can_redraft %}
+      회수한 문서를 다시 상신할 수 있습니다.
+    {% endif %}
+  </div>
+
+  <div class="row" style="gap:8px; flex-wrap:wrap;">
+    {% if can_withdraw %}
+      <form method="post" action="{% url 'approvals:act_withdraw' doc.id %}">
+        {% csrf_token %}
+        <button class="btn btn-danger" type="submit">회수</button>
+      </form>
+    {% endif %}
+
+    {% if can_redraft %}
+      <a class="btn btn-primary" href="{% url 'approvals:doc_redraft' doc.id %}">수정 후 재기안</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
