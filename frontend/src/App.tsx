@@ -136,13 +136,17 @@ export function App() {
   const [uploadError, setUploadError] = useState("");
   const [approvalDocTarget, setApprovalDocTarget] = useState<OfficeDocumentItem | null>(null);
 
-  // 문서 편집기 드로어/패널 상태
-  const [openedDoc, setOpenedDoc] = useState<{
-    doc: OfficeDocumentItem;
-    canEdit: boolean;
-    content: string;
-    useOnlyOffice?: boolean;
-  } | null>(null);
+  // 멀티 탭 오피스 문서 편집기 상태 (Phase 4 — AI 사이드바 미포함)
+  const [openTabs, setOpenTabs] = useState<
+    Array<{
+      doc: OfficeDocumentItem;
+      canEdit: boolean;
+      content: string;
+      useOnlyOffice?: boolean;
+    }>
+  >([]);
+  const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const openedDoc = openTabs.find((t) => t.doc.id === activeTabId) || null;
   const [saveMessage, setSaveMessage] = useState("");
 
   // Drive 설정 폼
@@ -227,7 +231,8 @@ export function App() {
   const handleLogout = async () => {
     await workspaceApi.logout();
     setMe((prev) => (prev ? { ...prev, authenticated: false, user: null } : null));
-    setOpenedDoc(null);
+    setOpenTabs([]);
+    setActiveTabId(null);
     setViewMode("public");
   };
 
@@ -270,14 +275,47 @@ export function App() {
     }
   };
 
+  const updateTab = (
+    docId: number,
+    updater: (tab: {
+      doc: OfficeDocumentItem;
+      canEdit: boolean;
+      content: string;
+      useOnlyOffice?: boolean;
+    }) => {
+      doc: OfficeDocumentItem;
+      canEdit: boolean;
+      content: string;
+      useOnlyOffice?: boolean;
+    },
+  ) => {
+    setOpenTabs((prev) => prev.map((t) => (t.doc.id === docId ? updater(t) : t)));
+  };
+
+  const handleCloseTab = (docId: number) => {
+    setOpenTabs((prev) => {
+      const next = prev.filter((t) => t.doc.id !== docId);
+      if (activeTabId === docId) {
+        setActiveTabId(next.length > 0 ? next[next.length - 1].doc.id : null);
+      }
+      return next;
+    });
+  };
+
   const handleOpenDoc = async (docId: number) => {
     setSaveMessage("");
+    if (openTabs.some((t) => t.doc.id === docId)) {
+      setActiveTabId(docId);
+      return;
+    }
     const detail = await workspaceApi.getDocument(docId);
-    setOpenedDoc({
+    const nextTab = {
       doc: detail.document,
       canEdit: detail.can_edit,
       content: detail.text_content ?? "",
-    });
+    };
+    setOpenTabs((prev) => (prev.some((t) => t.doc.id === docId) ? prev : [...prev, nextTab]));
+    setActiveTabId(docId);
   };
 
   const handleSaveDoc = async () => {
@@ -289,7 +327,7 @@ export function App() {
         expected_etag: openedDoc.doc.remote_etag,
         note: "Workspace 웹 편집 저장",
       });
-      setOpenedDoc({ ...openedDoc, doc: updated.document });
+      updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated.document }));
       setSaveMessage(`저장 완료 (v${updated.document.version})`);
       await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
     } catch (err) {
@@ -970,6 +1008,56 @@ export function App() {
             </section>
           )}
 
+          {/* 멀티 탭 문서 바 (GenOffice 스타일 탭 기반 편집) */}
+          {openTabs.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+              {openTabs.map((tab) => {
+                const isActive = tab.doc.id === activeTabId;
+                return (
+                  <div
+                    key={tab.doc.id}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border transition-colors ${
+                      isActive
+                        ? "bg-indigo-50 border-indigo-300 text-indigo-800"
+                        : "bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setActiveTabId(tab.doc.id)}
+                      className="inline-flex items-center gap-1.5 max-w-[180px] cursor-pointer"
+                    >
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
+                        {tab.doc.doc_type}
+                      </span>
+                      <span className="truncate">{tab.doc.title}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCloseTab(tab.doc.id)}
+                      className="p-0.5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={`${tab.doc.title} 탭 닫기`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+              {openTabs.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenTabs([]);
+                    setActiveTabId(null);
+                  }}
+                  className="ml-auto px-2 py-1 rounded text-[11px] text-slate-500 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
+                >
+                  모두 닫기
+                </button>
+              )}
+            </div>
+          )}
+
           {/* 열려있는 문서 편집/미리보기 패널 */}
           {openedDoc && (openedDoc.doc.doc_type === "HWP" || openedDoc.doc.doc_type === "HWPX") && (
             <Suspense
@@ -980,14 +1068,16 @@ export function App() {
               }
             >
               <HwpEditorPanel
+                key={openedDoc.doc.id}
                 document={openedDoc.doc}
                 canEdit={openedDoc.canEdit}
                 onUpdated={(updated) => {
-                  setOpenedDoc((prev) => (prev ? { ...prev, doc: updated } : null));
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                   void refreshData();
                   void refreshDocuments(activeNav, searchQuery);
                 }}
-                onClose={() => setOpenedDoc(null)}
+                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
               />
             </Suspense>
           )}
@@ -1000,7 +1090,11 @@ export function App() {
                 </div>
               }
             >
-              <OnlyOfficePanel document={openedDoc.doc} onClose={() => setOpenedDoc(null)} />
+              <OnlyOfficePanel
+                key={openedDoc.doc.id}
+                document={openedDoc.doc}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
+              />
             </Suspense>
           )}
 
@@ -1008,22 +1102,24 @@ export function App() {
             <Suspense
               fallback={
                 <div className="bg-white rounded-2xl border border-blue-200 p-10 text-center text-sm text-slate-600">
-                  워드(DOCX) 편집기를 불러오는 중...
+                  워드(@betteroffice/docx-react) WASM 편집기를 불러오는 중...
                 </div>
               }
             >
               <DocxEditorPanel
+                key={openedDoc.doc.id}
                 document={openedDoc.doc}
                 canEdit={openedDoc.canEdit}
                 onUpdated={(updated) => {
-                  setOpenedDoc((prev) => (prev ? { ...prev, doc: updated } : null));
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                   void refreshData();
                   void refreshDocuments(activeNav, searchQuery);
                 }}
                 onSwitchOnlyOffice={() =>
-                  setOpenedDoc((prev) => (prev ? { ...prev, useOnlyOffice: true } : null))
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
                 }
-                onClose={() => setOpenedDoc(null)}
+                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
               />
             </Suspense>
           )}
@@ -1032,22 +1128,24 @@ export function App() {
             <Suspense
               fallback={
                 <div className="bg-white rounded-2xl border border-amber-200 p-10 text-center text-sm text-slate-600">
-                  파워포인트(PPTX) 편집기를 불러오는 중...
+                  파워포인트(@betteroffice/pptx-react) WASM 편집기를 불러오는 중...
                 </div>
               }
             >
               <PptxEditorPanel
+                key={openedDoc.doc.id}
                 document={openedDoc.doc}
                 canEdit={openedDoc.canEdit}
                 onUpdated={(updated) => {
-                  setOpenedDoc((prev) => (prev ? { ...prev, doc: updated } : null));
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                   void refreshData();
                   void refreshDocuments(activeNav, searchQuery);
                 }}
                 onSwitchOnlyOffice={() =>
-                  setOpenedDoc((prev) => (prev ? { ...prev, useOnlyOffice: true } : null))
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
                 }
-                onClose={() => setOpenedDoc(null)}
+                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
               />
             </Suspense>
           )}
@@ -1056,19 +1154,21 @@ export function App() {
             <Suspense
               fallback={
                 <div className="bg-white rounded-2xl border border-emerald-200 p-10 text-center text-sm text-slate-600">
-                  엑셀 스프레드시트(ExcelJS) 청크를 불러오는 중...
+                  엑셀(@betteroffice/xlsx-react) WASM 편집기를 불러오는 중...
                 </div>
               }
             >
               <SpreadsheetPanel
+                key={openedDoc.doc.id}
                 document={openedDoc.doc}
                 canEdit={openedDoc.canEdit}
                 onUpdated={(updated) => {
-                  setOpenedDoc((prev) => (prev ? { ...prev, doc: updated } : null));
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                   void refreshData();
                   void refreshDocuments(activeNav, searchQuery);
                 }}
-                onClose={() => setOpenedDoc(null)}
+                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
               />
             </Suspense>
           )}
@@ -1081,7 +1181,11 @@ export function App() {
                 </div>
               }
             >
-              <PdfPreviewPanel document={openedDoc.doc} onClose={() => setOpenedDoc(null)} />
+              <PdfPreviewPanel
+                key={openedDoc.doc.id}
+                document={openedDoc.doc}
+                onClose={() => handleCloseTab(openedDoc.doc.id)}
+              />
             </Suspense>
           )}
 
@@ -1109,7 +1213,7 @@ export function App() {
                     </button>
                   )}
                   <button
-                    onClick={() => setOpenedDoc(null)}
+                    onClick={() => handleCloseTab(openedDoc.doc.id)}
                     className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -1121,14 +1225,16 @@ export function App() {
                 <textarea
                   value={openedDoc.content}
                   readOnly={!openedDoc.canEdit}
-                  onChange={(e) => setOpenedDoc({ ...openedDoc, content: e.target.value })}
+                  onChange={(e) =>
+                    updateTab(openedDoc.doc.id, (t) => ({ ...t, content: e.target.value }))
+                  }
                   rows={10}
                   className="w-full p-4 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               ) : (
                 <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
-                  이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 Phase 5(OOXML/Univer)에서
-                  지연 로딩 어댑터로 연결됩니다. 현재는 다운로드 및 버전 메타데이터 관리를 지원합니다.
+                  이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 추후 확장 어댑터로
+                  연결됩니다. 현재는 다운로드 및 버전 메타데이터 관리를 지원합니다.
                 </div>
               )}
             </section>

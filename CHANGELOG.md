@@ -57,4 +57,5 @@ All notable changes to Church Workspace will be documented in this file.
 ### Changed — BetterOffice WASM Engine + GenOffice UI Hybrid (2026-12-13)
 - DOCX/XLSX/PPTX 핵심 편집 엔진을 `@betteroffice/docx-react@0.6.1`, `@betteroffice/xlsx-react@0.6.1`, `@betteroffice/pptx-react@0.6.1` (Apache-2.0, Rust+WASM) 고정 버전 공식 React 에디터로 전환(지연 로딩)
 - HWP/HWPX `@rhwp/editor@0.9.2` (MIT) 보존 및 공통 편집 명령 계층 `ChurchOfficeCommandAdapter` (`commandAdapter.ts`) 도입
+- **Phase 4 (GenOffice 스타일 UI 통합, AI 사이드바 보류)**: `OfficeRibbon`(홈 / 검토·서식 / 파일·결재 탭, 엔진 미지원 명령 비활성화) + `OfficeStatusBar` + 멀티 탭 문서 편집(`App.tsx`)을 HWPX·DOCX·XLSX·PPTX 4종 에디터에 통합
 - `ADR-006` 작성 및 `OPEN_SOURCE_REFERENCES.md`에 BetterOffice, Konva, react-konva, PDF.js 추가

@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DocxEditor, type DocxEditorRef } from "@betteroffice/docx-react";
 import "@betteroffice/docx-react/styles.css";
-import { Download, ExternalLink, Loader2, Redo2, Save, Undo2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { workspaceApi } from "../api/client";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
 } from "../adapters/office/commandAdapter";
+import { OfficeRibbon, OfficeStatusBar } from "./OfficeRibbon";
 import type { OfficeDocumentItem } from "../types/workspace";
 
 interface DocxEditorPanelProps {
   document: OfficeDocumentItem;
   canEdit: boolean;
   onUpdated: (updated: OfficeDocumentItem) => void;
+  onSubmitApproval?: () => void;
   onSwitchOnlyOffice?: () => void;
   onClose: () => void;
 }
@@ -25,6 +27,7 @@ export default function DocxEditorPanel({
   document: doc,
   canEdit,
   onUpdated,
+  onSubmitApproval,
   onSwitchOnlyOffice,
   onClose,
 }: DocxEditorPanelProps) {
@@ -134,69 +137,24 @@ export default function DocxEditorPanel({
 
   return (
     <section className="bg-white rounded-2xl border-2 border-blue-200 overflow-hidden shadow-sm">
-      <div className="px-4 py-3 bg-blue-50/70 border-b border-blue-200 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-xs font-bold">
-              BetterOffice DOCX
-            </span>
-            <h2 className="font-bold text-slate-900">{doc.title}</h2>
-            <span className="text-xs text-slate-500">v{doc.version}</span>
-          </div>
-          <p className="text-xs text-blue-800 mt-0.5">{message}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canEdit && (
-            <>
-              <button
-                onClick={() => void cmdAdapterRef.current?.undo()}
-                className="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-                title="실행 취소 (Undo)"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => void cmdAdapterRef.current?.redo()}
-                className="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-                title="다시 실행 (Redo)"
-              >
-                <Redo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => void handleHostSave()}
-                disabled={saving || loading}
-                className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {saving ? "저장 중..." : "저장"}
-              </button>
-            </>
-          )}
-
-          {onlyOfficeReady && onSwitchOnlyOffice && (
-            <button
-              onClick={onSwitchOnlyOffice}
-              className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              ONLYOFFICE
-            </button>
-          )}
-
-          <a
-            href={`/api/v1/documents/${doc.id}/download/`}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium inline-flex items-center gap-1"
-          >
-            <Download className="w-3.5 h-3.5" />
-            다운로드
-          </a>
-
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+      <OfficeRibbon
+        docTypeBadge="DOCX"
+        badgeColorClass="bg-blue-600"
+        title={doc.title}
+        version={doc.version}
+        engineLabel="BetterOffice DOCX WASM (0.6.1)"
+        canEdit={canEdit}
+        saving={saving}
+        loading={loading}
+        statusTone={loading || saving ? "working" : "ok"}
+        statusMessage={message}
+        commandAdapter={cmdAdapterRef.current}
+        downloadUrl={`/api/v1/documents/${doc.id}/download/`}
+        onSave={() => void handleHostSave()}
+        onSubmitApproval={onSubmitApproval}
+        onSwitchOnlyOffice={onlyOfficeReady ? onSwitchOnlyOffice : undefined}
+        onClose={onClose}
+      />
 
       {loading || !docBytes ? (
         <div className="p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
@@ -227,6 +185,12 @@ export default function DocxEditorPanel({
           />
         </div>
       )}
+
+      <OfficeStatusBar
+        engineLabel="BetterOffice DOCX WASM (Apache-2.0)"
+        version={doc.version}
+        canEdit={canEdit}
+      />
     </section>
   );
 }

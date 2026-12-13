@@ -1,22 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Download,
-  FileCheck2,
-  Loader2,
-  Printer,
-  Save,
-  ShieldAlert,
-  X,
-} from "lucide-react";
 import { workspaceApi } from "../api/client";
 import { RhwpOfficeAdapter } from "../adapters/office/rhwpAdapter";
+import { OfficeRibbon, OfficeStatusBar } from "./OfficeRibbon";
 import type { OfficeDocumentItem } from "../types/workspace";
 
 interface HwpEditorPanelProps {
   document: OfficeDocumentItem;
   canEdit: boolean;
   onUpdated: (updated: OfficeDocumentItem) => void;
+  onSubmitApproval?: () => void;
   onClose: () => void;
 }
 
@@ -24,6 +16,7 @@ export default function HwpEditorPanel({
   document: doc,
   canEdit,
   onUpdated,
+  onSubmitApproval,
   onClose,
 }: HwpEditorPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -197,41 +190,33 @@ export default function HwpEditorPanel({
 
   return (
     <section className="bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-sm">
-      {/* 상단 제어 바 */}
-      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-indigo-600 text-white text-xs font-bold">
-              {doc.doc_type}
-            </span>
-            <h2 className="font-bold text-slate-900 truncate">{doc.title}</h2>
-            <span className="text-xs text-slate-500">v{doc.version}</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
-            {status === "loading" || status === "saving" ? (
-              <span className="inline-flex items-center gap-1 text-indigo-700">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                {message}
-              </span>
-            ) : status === "error" ? (
-              <span className="inline-flex items-center gap-1 text-rose-700 font-medium">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                {message}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {message}
-                {lastSavedAt ? ` (${lastSavedAt})` : ""}
-              </span>
-            )}
-            {verifyInfo && <span className="text-slate-700">· {verifyInfo}</span>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canEdit && (
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 mr-1 cursor-pointer">
+      <OfficeRibbon
+        docTypeBadge={doc.doc_type}
+        badgeColorClass="bg-indigo-600"
+        title={doc.title}
+        version={doc.version}
+        engineLabel="@rhwp/editor WASM (0.9.2)"
+        canEdit={canEdit}
+        saving={status === "saving"}
+        loading={status === "loading"}
+        statusTone={
+          status === "loading" || status === "saving"
+            ? "working"
+            : status === "error"
+            ? "error"
+            : "ok"
+        }
+        statusMessage={`${message}${lastSavedAt ? ` (${lastSavedAt})` : ""}${verifyInfo ? ` · ${verifyInfo}` : ""}`}
+        downloadUrl={`/api/v1/documents/${doc.id}/download/`}
+        onSave={() => void performSave(false)}
+        onVerify={() => void handleVerifyFidelity()}
+        onPrint={() => void handlePrintPdf()}
+        onApplyFields={hasTemplateBindings ? () => void handleApplyTemplateBindings() : undefined}
+        onSubmitApproval={onSubmitApproval}
+        onClose={onClose}
+        extraControls={
+          canEdit ? (
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 ml-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={autoSaveEnabled}
@@ -240,66 +225,9 @@ export default function HwpEditorPanel({
               />
               자동 저장
             </label>
-          )}
-
-          <button
-            onClick={() => void handleVerifyFidelity()}
-            disabled={status !== "ready"}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            title="HWP 직렬화 및 자기 재로드 페이지 수 검증"
-          >
-            <FileCheck2 className="w-3.5 h-3.5" />
-            서식 검증
-          </button>
-
-          {canEdit && hasTemplateBindings && (
-            <button
-              onClick={() => void handleApplyTemplateBindings()}
-              disabled={status !== "ready"}
-              className="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              title="DB에 저장된 템플릿 입력값을 문서 내 누름틀 필드에 일괄 반영"
-            >
-              누름틀 자동 입력
-            </button>
-          )}
-
-          <button
-            onClick={() => void handlePrintPdf()}
-            disabled={status !== "ready"}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            PDF / 인쇄
-          </button>
-
-          <a
-            href={`/api/v1/documents/${doc.id}/download/`}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium inline-flex items-center gap-1"
-          >
-            <Download className="w-3.5 h-3.5" />
-            다운로드
-          </a>
-
-          {canEdit && (
-            <button
-              onClick={() => void performSave(false)}
-              disabled={status !== "ready"}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              저장
-            </button>
-          )}
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
-            aria-label="에디터 닫기"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       {/* 누름틀 필드 감지 요약 (Phase 3 템플릿 바인딩 기반) */}
       {detectedFields.length > 0 && (
@@ -315,6 +243,13 @@ export default function HwpEditorPanel({
 
       {/* @rhwp/editor iframe 컨테이너 */}
       <div ref={containerRef} className="w-full h-[72vh] min-h-[540px] bg-white" />
+
+      <OfficeStatusBar
+        engineLabel="@rhwp/editor WASM (MIT)"
+        version={doc.version}
+        canEdit={canEdit}
+        extraText={autoSaveEnabled ? "자동 저장 활성 (20초)" : "수동 저장"}
+      />
     </section>
   );
 }
