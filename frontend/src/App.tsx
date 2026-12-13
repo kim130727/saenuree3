@@ -1050,11 +1050,7 @@ export function App() {
         </header>
 
         {/* 본문 컨텐츠 (모바일 하단 탭 공간 확보) */}
-        <main
-          className={`flex-1 p-4 lg:p-6 pb-24 lg:pb-8 w-full mx-auto space-y-6 ${
-            openedDoc ? "max-w-none" : "max-w-6xl"
-          }`}
-        >
+        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
             <>
@@ -1609,28 +1605,32 @@ export function App() {
             </section>
           )}
 
-          {/* 멀티 탭 문서 바 (GenOffice 스타일 탭 기반 편집) */}
-          {openTabs.length > 0 && (
-            <div className="bg-white rounded-xl border border-slate-200 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+        </main>
+      </div>
+
+      {/* 인라인(팝업 차단·파일 업로드 등) 오피스 편집기 전체 화면 오버레이 — 테두리/여백 없이 100% 꽉 차게 표시 */}
+      {openedDoc && (
+        <div className="fixed inset-0 z-40 h-dvh w-screen overflow-hidden bg-white text-slate-900 flex flex-col">
+          <header className="h-9 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+              <span className="font-bold text-indigo-700 text-xs shrink-0 mr-1">Church Office</span>
               {openTabs.map((tab) => {
                 const isActive = tab.doc.id === activeTabId;
                 return (
                   <div
                     key={tab.doc.id}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium shrink-0 border transition-colors ${
                       isActive
-                        ? "bg-indigo-50 border-indigo-300 text-indigo-800"
-                        : "bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100"
+                        ? "bg-white border-indigo-300 text-indigo-800 shadow-2xs"
+                        : "bg-slate-100 border-transparent text-slate-600 hover:bg-slate-200/70"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => setActiveTabId(tab.doc.id)}
-                      className="inline-flex items-center gap-1.5 max-w-[180px] cursor-pointer"
+                      className="inline-flex items-center gap-1 max-w-[180px] cursor-pointer"
                     >
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
-                        {tab.doc.doc_type}
-                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">{tab.doc.doc_type}</span>
                       <span className="truncate">{tab.doc.title}</span>
                     </button>
                     <button
@@ -1644,36 +1644,67 @@ export function App() {
                   </div>
                 );
               })}
-              {openedDoc && (
-                <button
-                  type="button"
-                  onClick={() => openEditorInNewBrowserTab(openedDoc.doc.id)}
-                  className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                  title="현재 문서를 넓은 새 브라우저 탭에서 열기"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  새 탭에서 크게 열기
-                </button>
-              )}
-              {openTabs.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenTabs([]);
-                    setActiveTabId(null);
-                  }}
-                  className="ml-auto px-2 py-1 rounded text-[11px] text-slate-500 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
-                >
-                  모두 닫기
-                </button>
-              )}
             </div>
-          )}
 
-          {/* 열려있는 문서 편집/미리보기 패널 (팝업 차단 시 폴백) */}
-          {renderActiveEditorPanel()}
-        </main>
-      </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openCreateModalForType(openedDoc.doc.doc_type)}
+                className="px-2 py-0.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                title="새 오피스 문서 생성"
+              >
+                <Plus className="w-3 h-3" />
+                새 파일
+              </button>
+              {openedDoc.canEdit && (
+                <button
+                  type="button"
+                  onClick={() => void handleRenameDoc(openedDoc.doc)}
+                  className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  title="문서 이름 변경"
+                >
+                  <Pencil className="w-3 h-3" />
+                  이름 변경
+                </button>
+              )}
+              {openedDoc.canEdit && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteDoc(openedDoc.doc)}
+                  className="px-2 py-0.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  title="현재 문서 삭제"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  삭제
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openEditorInNewBrowserTab(openedDoc.doc.id)}
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium cursor-pointer"
+                title="새 브라우저 탭으로 분리"
+              >
+                <ExternalLink className="w-3 h-3" />
+                새 탭
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenTabs([]);
+                  setActiveTabId(null);
+                }}
+                className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold cursor-pointer"
+              >
+                닫기
+              </button>
+            </div>
+          </header>
+
+          <div className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+            {renderActiveEditorPanel(true)}
+          </div>
+        </div>
+      )}
 
       {/* 새 문서 생성 모달 */}
       {renderCreateDocModal()}
