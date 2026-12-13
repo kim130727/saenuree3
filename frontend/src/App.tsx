@@ -213,6 +213,17 @@ export function App() {
     setViewMode("workspace");
   };
 
+  const handleSignup = async (payload: {
+    username: string;
+    fullName: string;
+    email: string;
+    password: string;
+  }) => {
+    const res = await workspaceApi.signup(payload);
+    setMe(res);
+    setViewMode("workspace");
+  };
+
   const handleLogout = async () => {
     await workspaceApi.logout();
     setMe((prev) => (prev ? { ...prev, authenticated: false, user: null } : null));
@@ -311,7 +322,14 @@ export function App() {
   }
 
   if (!me?.authenticated || !me.user || viewMode === "login") {
-    return <LoginView churchName={me?.church.name || "새누리3교회"} onLogin={handleLogin} />;
+    return (
+      <LoginView
+        churchName={me?.church.name || "새누리3교회"}
+        onLogin={handleLogin}
+        onSignup={handleSignup}
+        onBackToHome={() => setViewMode("public")}
+      />
+    );
   }
 
   const isDriveConnected = dashboard?.storage.google_drive_status === "CONNECTED";
