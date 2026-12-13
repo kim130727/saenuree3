@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ExternalLink, FileText, LayoutTemplate, Plus, Send, Trash2, Wrench } from "lucide-react";
 import { workspaceApi } from "../api/client";
+import {
+  bindingKindLabel,
+  bindingPlaceholderForDocType,
+  defaultBindingKindForDocType,
+} from "../adapters/office/templateBinder";
 import { ApprovalSubmitModal } from "./ApprovalSubmitModal";
 import type {
   DepartmentMembershipInfo,
@@ -171,7 +176,7 @@ export function TemplatesWorkspace({
       if (f.hwpBinding.trim()) {
         bindings[key] = {
           target: f.hwpBinding.trim(),
-          kind: "hwp_field",
+          kind: defaultBindingKindForDocType(tplDocType),
           ...(f.fieldType === "currency" ? { format: "currency_krw" } : {}),
         };
       }
@@ -223,7 +228,7 @@ export function TemplatesWorkspace({
               Church Forms — 문서 템플릿 및 동적 입력폼
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Template First · Data First: 입력값은 DB(JSONB/정규화 컬럼)에 저장되고 한글 누름틀에 자동 바인딩됩니다.
+              Template First · Data First: 입력값은 DB에 저장되고 <strong>HWP 누름틀 · DOCX Content Control · XLSX Named Range · PPTX 플레이스홀더</strong>에 자동 바인딩됩니다.
             </p>
           </div>
           {canManage && (
@@ -329,9 +334,13 @@ export function TemplatesWorkspace({
                     onChange={(e) => setTplDocType(e.target.value)}
                     className="w-full px-2 py-2 rounded-lg border border-slate-300 text-sm"
                   >
-                    <option value="HWPX">HWPX</option>
-                    <option value="HWP">HWP</option>
-                    <option value="MD">MD</option>
+                    <option value="HWPX">HWPX (누름틀)</option>
+                    <option value="HWP">HWP (누름틀)</option>
+                    <option value="DOCX">DOCX (Content Control)</option>
+                    <option value="XLSX">XLSX (Named Range / 셀)</option>
+                    <option value="PPTX">PPTX (플레이스홀더)</option>
+                    <option value="HTML">HTML (전자주보/공지)</option>
+                    <option value="MD">MD (Markdown)</option>
                   </select>
                 </div>
               </div>
@@ -349,7 +358,9 @@ export function TemplatesWorkspace({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-slate-800">입력 필드 & 한글 누름틀 매핑</span>
+                <span className="text-sm font-semibold text-slate-800">
+                  입력 필드 & {bindingKindLabel(defaultBindingKindForDocType(tplDocType))} 매핑
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -418,7 +429,7 @@ export function TemplatesWorkspace({
                         prev.map((it, i) => (i === idx ? { ...it, hwpBinding: e.target.value } : it))
                       )
                     }
-                    placeholder="누름틀 이름"
+                    placeholder={bindingPlaceholderForDocType(tplDocType)}
                     className="col-span-2 px-2.5 py-1.5 rounded border border-slate-300 text-xs"
                   />
                   <label className="col-span-1 flex items-center justify-center text-xs gap-1">

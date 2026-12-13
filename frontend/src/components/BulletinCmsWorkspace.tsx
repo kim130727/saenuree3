@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Globe, Newspaper, Plus, Share2 } from "lucide-react";
+import { CheckCircle2, Code2, Globe, Newspaper, Plus, Share2 } from "lucide-react";
 import { workspaceApi } from "../api/client";
 
 interface BulletinCmsWorkspaceProps {
   onOpenPublicHome: () => void;
+  onOpenHtmlDesigner?: (bulletin: { title: string; public_html: string }) => Promise<void>;
 }
 
-export function BulletinCmsWorkspace({ onOpenPublicHome }: BulletinCmsWorkspaceProps) {
+export function BulletinCmsWorkspace({
+  onOpenPublicHome,
+  onOpenHtmlDesigner,
+}: BulletinCmsWorkspaceProps) {
   const [bulletins, setBulletins] = useState<
     Awaited<ReturnType<typeof workspaceApi.listBulletins>>["bulletins"]
   >([]);
@@ -193,18 +197,34 @@ export function BulletinCmsWorkspace({ onOpenPublicHome }: BulletinCmsWorkspaceP
                     {b.status_label}
                   </span>
                 </div>
-                {canManage && b.status !== "PUBLISHED" && (
-                  <button
-                    onClick={async () => {
-                      await workspaceApi.transitionBulletin(b.id, "PUBLISHED");
-                      setMessage(`'${b.title}' 전자주보가 발행되었습니다.`);
-                      await loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    발행 승인 (공개)
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {onOpenHtmlDesigner && (
+                    <button
+                      onClick={() =>
+                        void onOpenHtmlDesigner({
+                          title: `${b.title} (HTML 전자주보)`,
+                          public_html: b.public_html || `<article><h1>${b.title}</h1></article>`,
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Code2 className="w-3.5 h-3.5" />
+                      HTML 디자인
+                    </button>
+                  )}
+                  {canManage && b.status !== "PUBLISHED" && (
+                    <button
+                      onClick={async () => {
+                        await workspaceApi.transitionBulletin(b.id, "PUBLISHED");
+                        setMessage(`'${b.title}' 전자주보가 발행되었습니다.`);
+                        await loadAll();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      발행 승인 (공개)
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

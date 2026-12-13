@@ -33,7 +33,7 @@ export interface MeResponse {
 export interface OfficeDocumentItem {
   id: number;
   title: string;
-  doc_type: "HWP" | "HWPX" | "DOCX" | "XLSX" | "PPTX" | "PDF" | "MD" | "TXT";
+  doc_type: "HWP" | "HWPX" | "DOCX" | "XLSX" | "PPTX" | "PDF" | "HTML" | "MD" | "TXT";
   doc_type_label: string;
   mime_type: string;
   visibility: "PRIVATE" | "DEPARTMENT" | "OFFICIAL";

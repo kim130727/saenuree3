@@ -58,4 +58,6 @@ All notable changes to Church Workspace will be documented in this file.
 - DOCX/XLSX/PPTX 핵심 편집 엔진을 `@betteroffice/docx-react@0.6.1`, `@betteroffice/xlsx-react@0.6.1`, `@betteroffice/pptx-react@0.6.1` (Apache-2.0, Rust+WASM) 고정 버전 공식 React 에디터로 전환(지연 로딩)
 - HWP/HWPX `@rhwp/editor@0.9.2` (MIT) 보존 및 공통 편집 명령 계층 `ChurchOfficeCommandAdapter` (`commandAdapter.ts`) 도입
 - **Phase 4 (GenOffice 스타일 UI 통합, AI 사이드바 보류)**: `OfficeRibbon`(홈 / 검토·서식 / 파일·결재 탭, 엔진 미지원 명령 비활성화) + `OfficeStatusBar` + 멀티 탭 문서 편집(`App.tsx`)을 HWPX·DOCX·XLSX·PPTX 4종 에디터에 통합
+- **Phase 5 (다중 형식 템플릿 데이터 바인딩)**: `templateBinder.ts`로 HWP 누름틀, DOCX Content Control, XLSX Named Range(Defined Names)/셀 주소, PPTX 플레이스홀더, HTML/MD 슬롯 바인딩 및 `Template Builder` 다중 형식 확장, 기본 DOCX 지출결의서·XLSX 예산표 템플릿 추가
+- **Phase 7 (HTML · Markdown 시각적 편집기)**: `DOMPurify` XSS 정제, 분할/미리보기/소스 보기, 데스크톱·모바일(390px) 반응형 전환, 전자주보 HTML 블록 스니펫이 포함된 `HtmlMarkdownEditorPanel`을 지연 로딩으로 통합하고 `BulletinCmsWorkspace`의 `HTML 디자인`과 연결
 - `ADR-006` 작성 및 `OPEN_SOURCE_REFERENCES.md`에 BetterOffice, Konva, react-konva, PDF.js 추가

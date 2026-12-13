@@ -23,7 +23,6 @@ import {
   Newspaper,
   Plus,
   Presentation,
-  Save,
   Search,
   Send,
   Settings,
@@ -49,6 +48,7 @@ const PdfPreviewPanel = lazy(() => import("./components/PdfPreviewPanel"));
 const DocxEditorPanel = lazy(() => import("./components/DocxEditorPanel"));
 const PptxEditorPanel = lazy(() => import("./components/PptxEditorPanel"));
 const OnlyOfficePanel = lazy(() => import("./components/OnlyOfficePanel"));
+const HtmlMarkdownEditorPanel = lazy(() => import("./components/HtmlMarkdownEditorPanel"));
 import type {
   ApprovalSummaryItem,
   DashboardResponse,
@@ -253,7 +253,7 @@ export function App() {
     setNewTitle("");
     setNewContent("");
     await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
-    if (["MD", "TXT", "HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF"].includes(res.document.doc_type)) {
+    if (["HTML", "MD", "TXT", "HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF"].includes(res.document.doc_type)) {
       await handleOpenDoc(res.document.id);
     }
   };
@@ -662,7 +662,7 @@ export function App() {
                   <input
                     ref={hwpUploadInputRef}
                     type="file"
-                    accept=".hwp,.hwpx,.xlsx,.pdf,.docx,.pptx,.md,.txt"
+                    accept=".hwp,.hwpx,.xlsx,.pdf,.docx,.pptx,.html,.md,.txt"
                     onChange={(e) => void handleUploadHwpFile(e)}
                     className="hidden"
                   />
@@ -976,7 +976,19 @@ export function App() {
 
           {/* 전자주보 / 홈페이지 CMS (v1.1) */}
           {activeNav === "bulletins" && (
-            <BulletinCmsWorkspace onOpenPublicHome={() => setViewMode("public")} />
+            <BulletinCmsWorkspace
+              onOpenPublicHome={() => setViewMode("public")}
+              onOpenHtmlDesigner={async ({ title, public_html }) => {
+                const res = await workspaceApi.createDocument({
+                  title,
+                  doc_type: "HTML",
+                  visibility: "OFFICIAL",
+                  content: public_html,
+                });
+                await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
+                await handleOpenDoc(res.document.id);
+              }}
+            />
           )}
 
           {/* 화상회의 — 네이버 웨일온 (v1.1) */}
@@ -1191,7 +1203,35 @@ export function App() {
 
           {openedDoc &&
             !openedDoc.useOnlyOffice &&
-            !["HWP", "HWPX", "DOCX", "PPTX", "XLSX", "PDF"].includes(openedDoc.doc.doc_type) && (
+            ["HTML", "MD", "TXT"].includes(openedDoc.doc.doc_type) && (
+              <Suspense
+                fallback={
+                  <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
+                    HTML / Markdown 시각적 편집기를 불러오는 중...
+                  </div>
+                }
+              >
+                <HtmlMarkdownEditorPanel
+                  key={openedDoc.doc.id}
+                  document={openedDoc.doc}
+                  content={openedDoc.content}
+                  canEdit={openedDoc.canEdit}
+                  saveMessage={saveMessage}
+                  onChange={(nextContent) =>
+                    updateTab(openedDoc.doc.id, (t) => ({ ...t, content: nextContent }))
+                  }
+                  onSave={handleSaveDoc}
+                  onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                  onClose={() => handleCloseTab(openedDoc.doc.id)}
+                />
+              </Suspense>
+            )}
+
+          {openedDoc &&
+            !openedDoc.useOnlyOffice &&
+            !["HWP", "HWPX", "DOCX", "PPTX", "XLSX", "PDF", "HTML", "MD", "TXT"].includes(
+              openedDoc.doc.doc_type
+            ) && (
             <section className="bg-white rounded-2xl border-2 border-indigo-200 p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1203,15 +1243,6 @@ export function App() {
                 </div>
                 <div className="flex items-center gap-2">
                   {saveMessage && <span className="text-xs text-indigo-700 font-medium">{saveMessage}</span>}
-                  {openedDoc.canEdit && (openedDoc.doc.doc_type === "MD" || openedDoc.doc.doc_type === "TXT") && (
-                    <button
-                      onClick={() => void handleSaveDoc()}
-                      className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-indigo-700 cursor-pointer"
-                    >
-                      <Save className="w-4 h-4" />
-                      저장
-                    </button>
-                  )}
                   <button
                     onClick={() => handleCloseTab(openedDoc.doc.id)}
                     className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
@@ -1220,23 +1251,10 @@ export function App() {
                   </button>
                 </div>
               </div>
-
-              {openedDoc.doc.doc_type === "MD" || openedDoc.doc.doc_type === "TXT" ? (
-                <textarea
-                  value={openedDoc.content}
-                  readOnly={!openedDoc.canEdit}
-                  onChange={(e) =>
-                    updateTab(openedDoc.doc.id, (t) => ({ ...t, content: e.target.value }))
-                  }
-                  rows={10}
-                  className="w-full p-4 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              ) : (
-                <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
-                  이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 추후 확장 어댑터로
-                  연결됩니다. 현재는 다운로드 및 버전 메타데이터 관리를 지원합니다.
-                </div>
-              )}
+              <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 추후 확장 어댑터로
+                연결됩니다. 현재는 다운로드 및 버전 메타데이터 관리를 지원합니다.
+              </div>
             </section>
           )}
         </main>
@@ -1272,6 +1290,7 @@ export function App() {
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                   >
                     <option value="MD">Markdown (.md)</option>
+                    <option value="HTML">전자주보 / 홈페이지 HTML (.html)</option>
                     <option value="TXT">텍스트 (.txt)</option>
                     <option value="HWPX">한글 (.hwpx)</option>
                     <option value="DOCX">워드 (.docx)</option>
@@ -1294,7 +1313,7 @@ export function App() {
                   </select>
                 </div>
               </div>
-              {(newDocType === "MD" || newDocType === "TXT") && (
+              {(newDocType === "MD" || newDocType === "TXT" || newDocType === "HTML") && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">초기 내용</label>
                   <textarea

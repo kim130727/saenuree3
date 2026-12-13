@@ -8,6 +8,7 @@ import type {
   StorageFolderItem,
   TemplateSchemaJson,
 } from "../types/workspace";
+import { buildBoundOfficeBinary, resolveFieldBindings } from "../adapters/office/templateBinder";
 
 const STORAGE_KEY = "church_workspace_standalone_v1";
 
@@ -239,6 +240,86 @@ function createInitialState(): StandaloneState {
             sermon_title: { target: "설교제목", kind: "hwp_field" },
             preacher: { target: "설교자", kind: "hwp_field" },
             scripture: { target: "성경본문", kind: "hwp_field" },
+          },
+        },
+      },
+      {
+        id: 3,
+        name: "지출결의서 (DOCX Content Control)",
+        slug: "expense-voucher-docx",
+        category: "FINANCE",
+        category_label: "재정/결의",
+        doc_type: "DOCX",
+        description: "Content Control 태그에 부서·항목·지출금액을 자동 바인딩하여 BetterOffice DOCX에서 바로 편집·결재 상신합니다.",
+        visibility: "OFFICIAL",
+        requires_approval: true,
+        department: null,
+        version_count: 1,
+        updated_at: nowIso,
+        latest_version: {
+          id: 3,
+          version_number: 1,
+          source_file_id: "",
+          source_file_name: "",
+          is_published: true,
+          created_at: nowIso,
+          schema_json: {
+            type: "object",
+            required: ["voucher_title", "event_date", "department_name", "expense"],
+            properties: {
+              voucher_title: { type: "string", title: "지출 건명", "x-widget": "text" },
+              event_date: { type: "string", format: "date", title: "지출 일자", "x-normalize": "event_date" },
+              department_name: { type: "string", title: "청구 부서", "x-widget": "text" },
+              expense: { type: "integer", title: "청구 금액(원)", minimum: 0, "x-widget": "currency", "x-normalize": "amount_krw" },
+              memo: { type: "string", title: "지출 상세 내역", "x-widget": "textarea" },
+            },
+          },
+          bindings_json: {
+            voucher_title: { target: "cc_voucher_title", kind: "docx_content_control" },
+            event_date: { target: "cc_expense_date", kind: "docx_content_control" },
+            department_name: { target: "cc_department", kind: "docx_content_control" },
+            expense: { target: "cc_amount_krw", kind: "docx_content_control", format: "currency_krw" },
+            memo: { target: "cc_memo", kind: "docx_content_control" },
+          },
+        },
+      },
+      {
+        id: 4,
+        name: "부서 예산·결산표 (XLSX Named Range)",
+        slug: "dept-budget-xlsx",
+        category: "FINANCE",
+        category_label: "재정/결의",
+        doc_type: "XLSX",
+        description: "Excel Named Range(Defined Names)와 셀 주소에 예산·집행액을 자동 기록하여 BetterOffice XLSX에서 수식·집계합니다.",
+        visibility: "OFFICIAL",
+        requires_approval: true,
+        department: null,
+        version_count: 1,
+        updated_at: nowIso,
+        latest_version: {
+          id: 4,
+          version_number: 1,
+          source_file_id: "",
+          source_file_name: "",
+          is_published: true,
+          created_at: nowIso,
+          schema_json: {
+            type: "object",
+            required: ["budget_title", "event_date", "budget", "expense"],
+            properties: {
+              budget_title: { type: "string", title: "예산안 제목", "x-widget": "text" },
+              event_date: { type: "string", format: "date", title: "기준 일자", "x-normalize": "event_date" },
+              budget: { type: "integer", title: "편성 예산(원)", minimum: 0, "x-widget": "currency" },
+              expense: { type: "integer", title: "집행 금액(원)", minimum: 0, "x-widget": "currency", "x-normalize": "amount_krw" },
+              participants: { type: "integer", title: "대상 인원(명)", minimum: 0, "x-normalize": "participant_count" },
+            },
+          },
+          bindings_json: {
+            budget_title: { target: "BudgetTitle", kind: "xlsx_named_range" },
+            event_date: { target: "BaseDate", kind: "xlsx_named_range" },
+            budget: { target: "PlannedBudget", kind: "xlsx_named_range", format: "currency_krw" },
+            expense: { target: "ActualExpense", kind: "xlsx_named_range", format: "currency_krw" },
+            participants: { target: "TargetParticipants", kind: "xlsx_named_range" },
           },
         },
       },
@@ -646,12 +727,15 @@ export const standaloneApi = {
   async uploadDocument(payload: { file: File; title?: string; visibility?: string }) {
     const name = payload.file.name;
     const ext = name.includes(".") ? name.split(".").pop()!.toUpperCase() : "TXT";
-    const docType = ["HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF", "MD", "TXT"].includes(ext)
+    const docType = ["HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF", "HTML", "MD", "TXT"].includes(ext)
       ? ext
       : "TXT";
     const title = payload.title || name.replace(/\.[^.]+$/, "");
     const bytes = new Uint8Array(await payload.file.arrayBuffer());
-    const text = docType === "MD" || docType === "TXT" ? new TextDecoder().decode(bytes) : "";
+    const text =
+      docType === "MD" || docType === "TXT" || docType === "HTML"
+        ? new TextDecoder().decode(bytes)
+        : "";
     const created = await this.createDocument({
       title,
       doc_type: docType,
@@ -815,13 +899,34 @@ export const standaloneApi = {
     const tpl = state.templates.find((t) => t.latest_version?.id === payload.template_version_id) || state.templates[0];
     const title =
       payload.title ||
-      String(payload.data_json.event_name || payload.data_json.sermon_title || tpl.name);
+      String(
+        payload.data_json.event_name ||
+          payload.data_json.sermon_title ||
+          payload.data_json.voucher_title ||
+          payload.data_json.budget_title ||
+          tpl.name
+      );
+    const bindingsJson = tpl.latest_version?.bindings_json || {};
+    const resolvedBindings = resolveFieldBindings(payload.data_json, bindingsJson);
+    const boundOutput = await buildBoundOfficeBinary({
+      docType: tpl.doc_type,
+      templateName: tpl.name,
+      documentTitle: title,
+      churchName: "새누리3교회",
+      schemaJson: tpl.latest_version?.schema_json || { type: "object", properties: {} },
+      bindingsJson,
+      dataJson: payload.data_json,
+    });
+
     const createdDoc = await this.createDocument({
       title,
       doc_type: tpl.doc_type,
       visibility: "PRIVATE",
-      content: JSON.stringify(payload.data_json, null, 2),
+      content: boundOutput.textContent ?? JSON.stringify(payload.data_json, null, 2),
     });
+    if (boundOutput.bytes) {
+      binaryStore.set(createdDoc.document.id, boundOutput.bytes);
+    }
     const nowIso = new Date().toISOString();
     const sub: DocumentSubmissionItem = {
       id: state.submissions.length + 1,
@@ -843,14 +948,25 @@ export const standaloneApi = {
       participant_count: payload.data_json.participants ? Number(payload.data_json.participants) : null,
       office_document_id: createdDoc.document.id,
       approval_document_id: null,
-      field_bindings: {},
+      field_bindings: resolvedBindings,
       created_at: nowIso,
       updated_at: nowIso,
     };
     const fresh = loadState();
+    const freshDoc = fresh.documents.find((d) => d.id === createdDoc.document.id);
+    if (freshDoc) {
+      if (boundOutput.bytes) {
+        freshDoc.file_size = boundOutput.bytes.byteLength;
+      }
+      freshDoc.metadata_json = {
+        template_id: tpl.id,
+        template_version_id: payload.template_version_id,
+        field_bindings: resolvedBindings,
+      };
+    }
     fresh.submissions.unshift(sub);
     saveState(fresh);
-    return { submission: sub, office_document: createdDoc.document };
+    return { submission: sub, office_document: freshDoc || createdDoc.document };
   },
 
   async userDirectory() {
