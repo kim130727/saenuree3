@@ -155,6 +155,13 @@ export function App() {
     try {
       const data = await workspaceApi.me();
       setMe(data);
+    } catch {
+      setMe({
+        authenticated: false,
+        csrf_token: "",
+        church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
+        user: null,
+      });
     } finally {
       setLoadingAuth(false);
     }
