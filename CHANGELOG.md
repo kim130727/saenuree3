@@ -53,3 +53,8 @@ All notable changes to Church Workspace will be documented in this file.
 - **Church Meeting (네이버 웨일온)**: `MeetingRoom`, `Meeting`, `WhaleOnProviderAdapter`(공식 HTTPS 도메인 검증 및 미지원 API 정직 표기), 부서 권한 격리 및 `회의록` 템플릿/전자결재 연동
 - **Church Community & Notifications**: `행사·교육 신청서` 템플릿 재사용, `Notification`·`NotificationPreference` 통합 알림 및 상단 알림 배지
 - **문서 확장**: 7개 신규 v1.1 설계 문서 작성 및 11개 추가 오픈소스 참조(총 34개) `docs/OPEN_SOURCE_REFERENCES.md` 반영
+
+### Changed — BetterOffice WASM Engine + GenOffice UI Hybrid (2026-12-13)
+- DOCX/XLSX/PPTX 핵심 편집 엔진을 `@betteroffice/docx-react@0.6.1`, `@betteroffice/xlsx-react@0.6.1`, `@betteroffice/pptx-react@0.6.1` (Apache-2.0, Rust+WASM) 고정 버전 공식 React 에디터로 전환(지연 로딩)
+- HWP/HWPX `@rhwp/editor@0.9.2` (MIT) 보존 및 공통 편집 명령 계층 `ChurchOfficeCommandAdapter` (`commandAdapter.ts`) 도입
+- `ADR-006` 작성 및 `OPEN_SOURCE_REFERENCES.md`에 BetterOffice, Konva, react-konva, PDF.js 추가

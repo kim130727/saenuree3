@@ -143,3 +143,14 @@
 | web-push | `web-push-libs/web-push` | MIT | PWA Web Push 발송 | `CANDIDATE` | VAPID 키 설정 후 활성화 |
 | Celery | `celery/celery` | BSD-3-Clause | 비동기 작업 큐 | `DEFERRED` | 대량 푸시/예약 발행 규모 확대 시 도입 |
 | django-celery-beat | `celery/django-celery-beat` | BSD-3-Clause | 주기적 스케줄링 | `DEFERRED` | SNS 정기 동기화·예약 발행 확대 시 도입 |
+
+---
+
+## 4. BetterOffice + GenOffice Hybrid 확장 참조 저장소 (추가 — 기존 저장소 전부 보존)
+
+| 프로젝트 | 저장소 | 라이선스 | 분석 기준 버전 | 용도 | 상태 | 비고 |
+|---|---|---|---|---|---|---|
+| BetterOffice | `openooxml/betteroffice` | **Apache-2.0** | `0.6.1` (`@betteroffice/docx-react`, `xlsx-react`, `pptx-react`) | Rust/WASM 기반 브라우저 네이티브 DOCX·XLSX·PPTX 편집·무손실 라운드트립 핵심 엔진 | `CORE` / `ADOPTED` | 고정 버전(`0.6.1`) 지연 로딩 적용 |
+| Konva | `konvajs/konva` | MIT | — | 캔버스 기반 슬라이드/도형 보완 편집 | `CANDIDATE` | BetterOffice PPTX 외 추가 디자인 도구 필요 시 |
+| react-konva | `konvajs/react-konva` | MIT | — | React 캔버스 바인딩 | `CANDIDATE` | Konva와 함께 검토 |
+| PDF.js | `mozilla/pdf.js` | Apache-2.0 | — | 독립 웹 PDF 렌더링 보완 | `CANDIDATE` | `pdf-lib`와 병행 검토 |

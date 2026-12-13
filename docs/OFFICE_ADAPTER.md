@@ -29,10 +29,12 @@ export interface OfficeAdapter {
 }
 ```
 
-## 2. 형식별 엔진 전략
-- **HWP / HWPX (Phase 2)**: `@rhwp/editor` + `@rhwp/core` (MIT, WASM, `GetFieldList`/`GetFieldText`/`PutFieldText`)
-- **Markdown / TXT (Phase 1-2)**: 경량 내장 웹 에디터
-- **DOCX / PPTX (Phase 5)**: GenOffice 순수 TS OOXML 엔진(Apache-2.0) + `docxtemplater` / `PptxGenJS`
-- **XLSX (Phase 5)**: Univer 오픈소스 코어(Apache-2.0) + `exceljs` 입출력 보완
-- **PDF (Phase 5)**: PDF 뷰어 + `pdf-lib`
-- **대안**: 서버사이드 고급 편집 필요 시 ONLYOFFICE DocumentServer 어댑터 연결 가능 (AGPL 검토 필수)
+## 2. 형식별 엔진 전략 (BetterOffice + GenOffice Hybrid, ADR-006)
+- **HWP / HWPX**: `@rhwp/editor@0.9.2` + `@rhwp/core@0.9.2` (MIT, Rust+WASM, `GetFieldList`/`GetFieldText`/`PutFieldText`)
+- **DOCX**: `@betteroffice/docx-react@0.6.1` (Apache-2.0, Rust+WASM, Web Worker, `DocxEditor` + `commands` store + `listContentControls` + `proposeChanges`)
+- **XLSX**: `@betteroffice/xlsx-react@0.6.1` (Apache-2.0, Rust+WASM, Web Worker, `XlsxEditor` + `commands` store + `exportStructured`)
+- **PPTX**: `@betteroffice/pptx-react@0.6.1` + `@betteroffice/fonts@0.5.0` (Apache-2.0, Rust+WASM, Web Worker, `PptxEditor` + `commands` store)
+- **PDF**: `pdf-lib` (MIT) + 브라우저 뷰어 (향후 `mozilla/pdf.js` 보완)
+- **Markdown / TXT**: 경량 내장 웹 에디터
+- **공통 명령 계층**: `frontend/src/adapters/office/commandAdapter.ts` (`execute`, `canExecute`, `getCommandState`, `getSelection`, `getCapabilities`, `subscribe`, `undo`, `redo`)
+- **대안**: 서버사이드 고급 편집 필요 시 ONLYOFFICE DocumentServer 어댑터(`ONLYOFFICE_SERVER_URL`) 선택적 연결 가능

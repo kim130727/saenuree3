@@ -32,3 +32,12 @@
 - **날짜**: 2026-12-13
 - **상태**: 채택됨 (Accepted)
 - **결정**: ONLYOFFICE DocumentServer(AGPL v3)는 초기 미설치·어댑터 대안으로만 유지하고, OpenLP(GPL v3+)는 소스 코드를 일절 복제하지 않고 예배 자료 개념 참고에만 사용한다.
+
+## ADR-006: Church Office — BetterOffice Rust/WASM Engine + GenOffice UI Hybrid 전략 채택
+- **날짜**: 2026-12-13
+- **상태**: 채택됨 (Accepted)
+- **맥락**: GenOffice 전체(Electron + Rust 사이드카)를 웹으로 포팅하는 비용과 유지보수 부담이 크며, DOCX/XLSX/PPTX의 브라우저 내 무손실 편집 품질을 확보해야 한다.
+- **결정**:
+  1. **핵심 편집 엔진**: HWP/HWPX는 `@rhwp/editor`(MIT, WASM) 유지, DOCX/XLSX/PPTX는 `@betteroffice/docx-react`, `@betteroffice/xlsx-react`, `@betteroffice/pptx-react` (`0.6.1`, Apache-2.0, Rust+WASM) 공식 고정 버전 패키지를 지연 로딩으로 임베딩한다.
+  2. **UI 및 고급 기능**: `ChurchOfficeCommandAdapter`(`execute`, `canExecute`, `getCommandState`, `getSelection`, `getCapabilities`, `subscribe`, `undo`, `redo`) 계층으로 엔진과 UI를 분리하고, GenOffice(Apache-2.0 영역, `ee/` 제외)의 리본 UI·고급 편집 UX·AI 에이전트 패턴을 선별 재사용한다.
+  3. **라이선스 및 Upstream 원칙**: 원본 엔진 직접 수정을 최소화하고, 지원하지 않는 명령은 UI에서 비활성화/미지원 표시한다.
