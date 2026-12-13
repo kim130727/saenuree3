@@ -42,17 +42,50 @@ export function PublicChurchHome({
   const [copiedMsg, setCopiedMsg] = useState("");
   const [tab, setTab] = useState<"sns" | "bulletin" | "about" | "archive">("sns");
   const [snsFilter, setSnsFilter] = useState<"all" | "youtube" | "instagram">("all");
+  const [apiNotice, setApiNotice] = useState("");
 
   useEffect(() => {
-    void Promise.all([workspaceApi.publicHome(), workspaceApi.publicBulletinArchive()]).then(
-      ([home, arch]) => {
+    void Promise.all([workspaceApi.publicHome(), workspaceApi.publicBulletinArchive()])
+      .then(([home, arch]) => {
         setHomeData(home);
         setArchive(arch.bulletins);
         if (home.latest_bulletin) {
           setSelectedBulletin(home.latest_bulletin);
         }
-      }
-    );
+      })
+      .catch(() => {
+        setApiNotice(
+          "백엔드 API 서버에 아직 연결되지 않아 기본 안내 화면으로 표시 중입니다. (Cloudflare 환경변수 VITE_API_BASE_URL 설정 필요)"
+        );
+        setHomeData({
+          church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
+          sections: [
+            {
+              id: 1,
+              section_type: "HERO",
+              title: "새누리3교회에 오신 것을 환영합니다",
+              subtitle: "말씀과 기도로 세상을 섬기는 건강한 공동체",
+              body: "매주 주일예배 전자주보, 설교 영상, 사역 소식을 웹과 모바일에서 편리하게 확인하세요.",
+              display_order: 1,
+            },
+            {
+              id: 2,
+              section_type: "WORSHIP_TIMES",
+              title: "예배 시간 안내",
+              subtitle: "함께 모여 하나님을 예배합니다",
+              body: "주일예배: 주일 오전 11:00\n수요예배: 수요일 오후 7:30\n금요기도회: 금요일 오후 8:30",
+              display_order: 2,
+            },
+          ],
+          latest_bulletin: null,
+          social: {
+            accounts: [],
+            latest_feed: [],
+            youtube: [],
+            instagram: [],
+          },
+        });
+      });
   }, []);
 
   const shareUrl =
@@ -151,6 +184,11 @@ export function PublicChurchHome({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+        {apiNotice && (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
+            {apiNotice}
+          </div>
+        )}
         {/* 첫 화면: 교회 SNS 최신 배포 기준 피드 */}
         {tab === "sns" && (
           <>
