@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to Church Workspace will be documented in this file.
+
+## [Unreleased]
+
+### Added — Phase 0 (2026-12-13)
+- 기존 `eapproval` 코드베이스 분석 및 회귀 테스트 검증 (8/8 통과)
+- `AGENTS.md`, `README.md`, `CHANGELOG.md` 작성
+- `docs/` 핵심 설계 문서 작성:
+  - `OPEN_SOURCE_REFERENCES.md` (오픈소스 라이선스/웹 전환성/적용 상태 분석)
+  - `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `ROADMAP.md`, `DECISIONS.md`
+  - `PROJECT_VISION.md`, `REQUIREMENTS.md`, `TEMPLATE_SYSTEM.md`, `OFFICE_ADAPTER.md`
+  - `STORAGE_ADAPTER.md`, `GOOGLE_DRIVE_INTEGRATION.md`, `EAPPROVAL_INTEGRATION.md`
+  - `WORSHIP_STUDIO.md`, `MCP_ARCHITECTURE.md`, `UI_UX_GUIDELINES.md`
+  - `SECURITY.md`, `DEPLOYMENT.md`, `TEST_PLAN.md`, `COST_ESTIMATE.md`
+
+### Added — Phase 1 (2026-12-13)
+- Django `workspace` 앱 추가 (조직/부서/권한, Storage Adapter, 로컬 테스트 저장소, Google Drive 연결 메타데이터, 오피스 문서 메타데이터, 기존 전자결재 요약 API)
+- React + TypeScript + Vite + Tailwind 기반 Church Workspace 반응형 UI 기초 구축
+
+### Added — Phase 2 (2026-12-13)
+- 바이너리 문서 업로드(`POST /api/v1/documents/upload/`), 바이너리 조회/저장(`GET/PUT /api/v1/documents/<id>/content/`) 및 ETag 충돌 감지 API 추가
+- `@rhwp/editor@0.9.2` (MIT) 동적 로딩 기반 `RhwpOfficeAdapter` 및 `HwpEditorPanel` 구현
+- HWP/HWPX 열기·편집·저장·20초 dirty 감지 자동 저장·`exportHwpVerify` 서식 검증·`getPageSvg(profile:'print')` PDF/인쇄·누름틀 필드 감지(`GetFieldList`) UI 통합
+
+### Added — Phase 3 (2026-12-13)
+- `DocumentTemplate`, `TemplateVersion`, `DocumentSubmission` 모델(JSONField/PostgreSQL JSONB + 정규화 통계 컬럼 `event_date`, `amount_krw`, `participant_count`) 및 마이그레이션(`0002`) 추가
+- 서버 측 JSON Schema 검증기(`template_engine.py`), 기본 공식 템플릿 시드(행사 결과 보고서, 설교 원고), 템플릿 버전 불변성 보장 API 추가
+- 프론트엔드 `TemplatesWorkspace` (Template Builder + JSON Schema 동적 입력폼 + 작성 내역 테이블) 및 `HwpEditorPanel` `PutFieldText` 배치 누름틀 자동 입력 연동
+
+### Added — Phase 4 (2026-12-13)
+- `approval_bridge.py` & `approval_views.py`: 템플릿 제출물·오피스 문서를 기존 `approvals.services.create_document_with_lines_and_files()`로 상신, 상신 시점 파일 SHA-256 해시·입력값 스냅샷을 `DocumentRevision(is_approval_snapshot=True)`에 불변 고정
+- Workspace API 결재 처리(`approve`/`reject`/`withdraw`/`redraft`) 및 기존 `approvals.Document` 상태↔`DocumentSubmission.status` 자동 동기화, 최종 승인 후 덮어쓰기 차단
+- 프론트엔드 `ApprovalSubmitModal` 및 결재 대기함 원클릭 승인/반려 UI 통합
+
+### Added — Phase 5, 6, 7 (2026-12-13)
+- **Phase 5 (통합 오피스 확장)**: `exceljs` 기반 지연 로딩 `SpreadsheetPanel`(XLSX 열기·편집·저장), `pdf-lib` 기반 지연 로딩 `PdfPreviewPanel`(PDF 열람·쪽수 검사) 구현
+- **Phase 6 (Worship Studio)**: `Sermon`, `WorshipService` 모델(`0003` 마이그레이션) 및 REST API, `WorshipStudioWorkspace` UI, `PptxGenJS` 지연 로딩 예배/설교 PPTX 자동 생성 구현 (실시간 송출 제외 원칙 준수)
+- **Phase 7 (Church Data)**: 공식 승인(`APPROVED`) 데이터 기준 사역 통계 API(`analytics_views.py`), CSV 내보내기, `ChurchDataWorkspace` 대시보드 및 `ExcelJS`/`PptxGenJS` 연간 사역보고서 자동 생성 구현
+
+### Added — Phase 8 & Phase 9 (2026-12-13)
+- **Phase 8 (Church AI & MCP)**: 개인정보/민감정보 자동 마스킹(`pii_masker.py`), 권한 검증 및 고권한 결재 자율 실행 차단 가드레일이 적용된 교회 전용 MCP 도구 API(`/api/v1/mcp/tools/`, `/api/v1/mcp/call/`) 구현
+- **Phase 9 (모바일 PWA 및 운영 안정화)**: PWA 매니페스트(`manifest.webmanifest`)·API 비캐시 Service Worker(`sw.js`)·모바일 하단 빠른 내비게이션, 읽기 전용 백업 스크립트(`scripts/backup_eapproval.ps1`), 운영 매뉴얼(`docs/OPERATIONS_MANUAL.md`) 작성
+
+### Added — Phase 5 Expansion (2026-12-13)
+- 브라우저 네이티브 지연 로딩 `DocxEditorPanel`(`docx` MIT + `mammoth` BSD-2-Clause) 및 `PptxEditorPanel`(`jszip` MIT + `pptxgenjs` MIT) 구현
+- 선택적 `ONLYOFFICE DocumentServer` 어댑터(`onlyoffice_views.py`, `OnlyOfficePanel.tsx`) 추가 — AGPL 소스 비결합, `ONLYOFFICE_SERVER_URL` 설정 시 활성화, HMAC 서명 및 SSRF 출처 검증 적용
+
+### Added — v1.1 Expansion (2026-12-13)
+- **Church Bulletin**: `Bulletin` 모델(`0004` 마이그레이션), 발행 워크플로우(`DRAFT`→`PUBLISHED`/`SCHEDULED`), 서버 정제+클라이언트 `DOMPurify` 이중 XSS 방어, 큰 글씨 보기, `qrcode.react` QR코드 공유, 공개 전자주보 아카이브(`/api/v1/public/bulletins/...`)
+- **Church Home & Social**: `HomePageSection`, `SocialAccount`, `SocialPostReference` 경량 CMS 및 공식 YouTube(`youtube-nocookie.com`)·Instagram 링크 검증(비공식 스크래핑 금지), 비로그인 공개 홈페이지(`PublicChurchHome`)와 내부 업무 공간 완전 분리
+- **Church Meeting (네이버 웨일온)**: `MeetingRoom`, `Meeting`, `WhaleOnProviderAdapter`(공식 HTTPS 도메인 검증 및 미지원 API 정직 표기), 부서 권한 격리 및 `회의록` 템플릿/전자결재 연동
+- **Church Community & Notifications**: `행사·교육 신청서` 템플릿 재사용, `Notification`·`NotificationPreference` 통합 알림 및 상단 알림 배지
+- **문서 확장**: 7개 신규 v1.1 설계 문서 작성 및 11개 추가 오픈소스 참조(총 34개) `docs/OPEN_SOURCE_REFERENCES.md` 반영

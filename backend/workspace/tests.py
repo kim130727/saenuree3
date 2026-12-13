@@ -1,0 +1,792 @@
+import json
+import tempfile
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from approvals.permissions import CHAIR_GROUP
+from approvals.services import create_document_with_lines_and_files
+
+from .models import (
+    AuditLog,
+    Church,
+    Department,
+    DepartmentMembership,
+    OfficeDocument,
+    StorageConnection,
+)
+from .permissions import get_user_roles
+from .pii_masker import mask_pii_text, sanitize_payload_for_ai
+from .storage import LocalStorageAdapter, StorageConflictError, StorageError
+
+User = get_user_model()
+
+
+class LocalStorageAdapterTests(TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.adapter = LocalStorageAdapter(root_dir=Path(self.tmp_dir.name))
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def test_create_read_update_and_conflict_detection(self):
+        meta = self.adapter.create(
+            name="설교원고.md",
+            content="초안 본문".encode("utf-8"),
+            mime_type="text/markdown",
+            folder_id="pastor_1",
+        )
+        self.assertEqual(self.adapter.download(meta.file_id).decode("utf-8"), "초안 본문")
+
+        updated = self.adapter.update(
+            file_id=meta.file_id,
+            content="수정된 본문".encode("utf-8"),
+            expected_etag=meta.etag,
+        )
+        self.assertNotEqual(updated.etag, meta.etag)
+
+        with self.assertRaises(StorageConflictError):
+            self.adapter.update(
+                file_id=meta.file_id,
+                content="충돌 본문".encode("utf-8"),
+                expected_etag=meta.etag,
+            )
+
+    def test_path_traversal_is_blocked(self):
+        with self.assertRaises(StorageError):
+            self.adapter.get("../secret.txt")
+        with self.assertRaises(StorageError):
+            self.adapter.get("/etc/passwd")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="church_ws_test_"))
+class WorkspaceApiTests(TestCase):
+    def setUp(self):
+        self.church = Church.objects.create(name="새누리3교회", slug="saenuree3")
+        self.dept_youth = Department.objects.create(
+            church=self.church, name="청년부", code="youth"
+        )
+        self.dept_worship = Department.objects.create(
+            church=self.church, name="예배위원회", code="worship"
+        )
+
+        self.pastor = User.objects.create_user(username="pastor1", password="pw123456!", email="p@church.kr")
+        self.chair = User.objects.create_user(username="chair1", password="pw123456!", email="c@church.kr")
+        self.outsider = User.objects.create_user(username="member1", password="pw123456!", email="m@church.kr")
+
+        chair_group, _ = Group.objects.get_or_create(name=CHAIR_GROUP)
+        self.chair.groups.add(chair_group)
+
+        DepartmentMembership.objects.create(
+            user=self.pastor,
+            department=self.dept_youth,
+            role=DepartmentMembership.Role.PASTOR,
+            is_primary=True,
+        )
+        DepartmentMembership.objects.create(
+            user=self.chair,
+            department=self.dept_youth,
+            role=DepartmentMembership.Role.CHAIR,
+        )
+        DepartmentMembership.objects.create(
+            user=self.outsider,
+            department=self.dept_worship,
+            role=DepartmentMembership.Role.MEMBER,
+        )
+
+    def test_unauthenticated_api_returns_401(self):
+        resp = self.client.get(reverse("workspace:api_dashboard"))
+        self.assertEqual(resp.status_code, 401)
+
+    def test_roles_use_groups_and_memberships_not_profile_cache(self):
+        # Profile.role을 임의로 CHAIR로 변조해도 권한 기준은 groups/memberships여야 함
+        self.outsider.profile.role = "CHAIR"
+        self.outsider.profile.save(update_fields=["role"])
+        self.assertNotIn("CHAIR", get_user_roles(self.outsider))
+        self.assertIn("CHAIR", get_user_roles(self.chair))
+
+    def test_document_crud_permission_isolation_and_conflict(self):
+        self.client.force_login(self.pastor)
+
+        # 1) 부서 문서 생성
+        create_resp = self.client.post(
+            reverse("workspace:api_documents"),
+            data=json.dumps(
+                {
+                    "title": "청년부 수련회 계획서",
+                    "doc_type": "MD",
+                    "visibility": "DEPARTMENT",
+                    "department_id": self.dept_youth.id,
+                    "content": "# 청년부 수련회\n초안입니다.",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        doc_data = create_resp.json()["document"]
+        doc_id = doc_data["id"]
+        etag_v1 = doc_data["remote_etag"]
+
+        # 2) 같은 부서 위원장은 열람 가능
+        self.client.force_login(self.chair)
+        detail_resp = self.client.get(reverse("workspace:api_document_detail", args=[doc_id]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertIn("초안입니다.", detail_resp.json()["text_content"])
+
+        # 3) 다른 부서 성도는 접근 차단 (403)
+        self.client.force_login(self.outsider)
+        denied_resp = self.client.get(reverse("workspace:api_document_detail", args=[doc_id]))
+        self.assertEqual(denied_resp.status_code, 403)
+
+        # 4) 정상 수정 후 구버전 ETag로 수정 시 409 충돌 감지
+        self.client.force_login(self.pastor)
+        patch_ok = self.client.patch(
+            reverse("workspace:api_document_detail", args=[doc_id]),
+            data=json.dumps({"content": "# 청년부 수련회\n수정본", "expected_etag": etag_v1}),
+            content_type="application/json",
+        )
+        self.assertEqual(patch_ok.status_code, 200)
+        self.assertEqual(patch_ok.json()["document"]["version"], 2)
+
+        patch_conflict = self.client.patch(
+            reverse("workspace:api_document_detail", args=[doc_id]),
+            data=json.dumps({"content": "구버전 덮어쓰기 시도", "expected_etag": etag_v1}),
+            content_type="application/json",
+        )
+        self.assertEqual(patch_conflict.status_code, 409)
+        self.assertEqual(patch_conflict.json()["code"], "CONFLICT")
+        self.assertTrue(AuditLog.objects.filter(action="DOCUMENT_CREATE", target_id=str(doc_id)).exists())
+
+    def test_storage_connection_and_default_folder(self):
+        self.client.force_login(self.pastor)
+        conn_resp = self.client.post(
+            reverse("workspace:api_storage_connections"),
+            data=json.dumps(
+                {
+                    "provider": StorageConnection.Provider.GOOGLE_DRIVE,
+                    "ownership": StorageConnection.Ownership.PERSONAL,
+                    "account_email": "pastor@saenuree3.org",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(conn_resp.status_code, 201)
+
+        folder_resp = self.client.post(
+            reverse("workspace:api_storage_folders"),
+            data=json.dumps(
+                {
+                    "name": "설교 원고함",
+                    "external_folder_id": "gdrive_folder_sermons_001",
+                    "purpose": "PERSONAL_DEFAULT",
+                    "provider": StorageConnection.Provider.GOOGLE_DRIVE,
+                    "folder_path": "/Church Workspace/설교 원고함",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(folder_resp.status_code, 201)
+
+        list_folders = self.client.get(reverse("workspace:api_storage_folders"))
+        self.assertEqual(list_folders.status_code, 200)
+        self.assertEqual(len(list_folders.json()["folders"]), 1)
+
+    def test_eapproval_integration_summary_and_dashboard(self):
+        create_document_with_lines_and_files(
+            creator=self.pastor,
+            title="행사 결과 보고 결재 요청",
+            content="결재 본문",
+            consultants=[],
+            approvers=[self.chair],
+            receivers=[],
+            files=[],
+        )
+
+        self.client.force_login(self.chair)
+        dash = self.client.get(reverse("workspace:api_dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertEqual(dash.json()["approvals"]["inbox_count"], 1)
+
+        summary = self.client.get(reverse("workspace:api_approvals_summary"))
+        self.assertEqual(summary.status_code, 200)
+        self.assertEqual(len(summary.json()["inbox"]), 1)
+        self.assertEqual(summary.json()["inbox"][0]["title"], "행사 결과 보고 결재 요청")
+
+    def test_binary_hwp_upload_content_fetch_and_save_with_conflict(self):
+        self.client.force_login(self.pastor)
+
+        # 1) 허용되지 않는 확장자는 400 차단
+        bad_file = SimpleUploadedFile("malware.exe", b"MZ...", content_type="application/octet-stream")
+        bad_resp = self.client.post(reverse("workspace:api_document_upload"), {"file": bad_file})
+        self.assertEqual(bad_resp.status_code, 400)
+
+        # 2) HWPX 바이너리 업로드
+        sample_hwpx = b"PK\x03\x04sample-hwpx-v1"
+        upload_file = SimpleUploadedFile(
+            "주일설교원고.hwpx",
+            sample_hwpx,
+            content_type="application/hwp+zip",
+        )
+        up_resp = self.client.post(
+            reverse("workspace:api_document_upload"),
+            {"file": upload_file, "visibility": "PRIVATE"},
+        )
+        self.assertEqual(up_resp.status_code, 201)
+        doc = up_resp.json()["document"]
+        self.assertEqual(doc["doc_type"], "HWPX")
+        self.assertEqual(doc["title"], "주일설교원고")
+        doc_id = doc["id"]
+        etag_v1 = doc["remote_etag"]
+
+        # 3) 바이너리 콘텐츠 조회 (ETag 헤더 포함)
+        content_url = reverse("workspace:api_document_content", args=[doc_id])
+        get_resp = self.client.get(content_url)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertEqual(get_resp.content, sample_hwpx)
+        self.assertEqual(get_resp["ETag"], etag_v1)
+
+        # 4) 타 사용자 접근 차단 (403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(content_url).status_code, 403)
+        self.assertEqual(
+            self.client.put(content_url, data=b"hacked", content_type="application/octet-stream").status_code,
+            403,
+        )
+
+        # 5) 소유자 바이너리 저장 성공 (v2) 및 구버전 ETag 충돌 감지 (409)
+        self.client.force_login(self.pastor)
+        sample_hwpx_v2 = b"PK\x03\x04sample-hwpx-v2-edited"
+        put_ok = self.client.put(
+            content_url,
+            data=sample_hwpx_v2,
+            content_type="application/octet-stream",
+            HTTP_X_EXPECTED_ETAG=etag_v1,
+            HTTP_X_SAVE_NOTE="rhwp 편집 저장",
+        )
+        self.assertEqual(put_ok.status_code, 200)
+        self.assertEqual(put_ok.json()["document"]["version"], 2)
+        self.assertEqual(self.client.get(content_url).content, sample_hwpx_v2)
+
+        put_conflict = self.client.put(
+            content_url,
+            data=b"stale-overwrite",
+            content_type="application/octet-stream",
+            HTTP_X_EXPECTED_ETAG=etag_v1,
+        )
+        self.assertEqual(put_conflict.status_code, 409)
+        self.assertEqual(put_conflict.json()["code"], "CONFLICT")
+
+    def test_starter_templates_event_report_and_sermon_submission(self):
+        self.client.force_login(self.pastor)
+
+        # 1) 기본 템플릿(행사 결과 보고서, 설교 원고) 자동 시드 확인
+        tpl_resp = self.client.get(reverse("workspace:api_templates"))
+        self.assertEqual(tpl_resp.status_code, 200)
+        templates = {t["slug"]: t for t in tpl_resp.json()["templates"]}
+        self.assertIn("event-report", templates)
+        self.assertIn("sermon-manuscript", templates)
+
+        event_tpl = templates["event-report"]
+        sermon_tpl = templates["sermon-manuscript"]
+
+        # 2) 필수 항목 누락 시 400 + 필드별 오류 반환
+        bad_sub = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": event_tpl["latest_version"]["id"],
+                    "data_json": {"event_name": "청년부 수련회"},
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_sub.status_code, 400)
+        self.assertIn("event_date", bad_sub.json()["errors"])
+
+        # 3) 행사 결과 보고서 정상 제출 → 정규화 컬럼 + 누름틀 바인딩 + OfficeDocument 생성 확인
+        ok_event = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": event_tpl["latest_version"]["id"],
+                    "department_id": self.dept_youth.id,
+                    "data_json": {
+                        "event_name": "2026 여름 청년부 수련회",
+                        "department_name": "청년부",
+                        "event_date": "2026-08-14",
+                        "participants": 48,
+                        "budget": 2000000,
+                        "expense": 1850000,
+                        "description": "2박 3일 말씀 집회",
+                        "result": "은혜롭게 마침",
+                    },
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(ok_event.status_code, 201)
+        sub_event = ok_event.json()["submission"]
+        self.assertEqual(sub_event["event_date"], "2026-08-14")
+        self.assertEqual(sub_event["amount_krw"], 1850000)
+        self.assertEqual(sub_event["participant_count"], 48)
+        self.assertEqual(sub_event["field_bindings"]["행사명"], "2026 여름 청년부 수련회")
+        self.assertEqual(sub_event["field_bindings"]["지출액"], "1,850,000원")
+        self.assertIsNotNone(sub_event["office_document_id"])
+
+        # 4) 설교 원고 정상 제출 검증
+        ok_sermon = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": sermon_tpl["latest_version"]["id"],
+                    "data_json": {
+                        "sermon_date": "2026-12-13",
+                        "service_type": "주일예배",
+                        "sermon_title": "은혜 위에 은혜",
+                        "preacher": "김목사",
+                        "scripture": "요한복음 1:16",
+                        "key_message": "충만한 은혜",
+                    },
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(ok_sermon.status_code, 201)
+        self.assertEqual(ok_sermon.json()["submission"]["field_bindings"]["성경본문"], "요한복음 1:16")
+
+        # 5) 템플릿 v2 배포 후에도 과거 v1 제출 기록과 스키마가 훼손되지 않음(시나리오 E)
+        v2_resp = self.client.post(
+            reverse("workspace:api_template_versions", args=[event_tpl["id"]]),
+            data=json.dumps(
+                {
+                    "schema_json": {
+                        "type": "object",
+                        "required": ["event_name", "new_field"],
+                        "properties": {
+                            "event_name": {"type": "string", "title": "행사명"},
+                            "new_field": {"type": "string", "title": "신규 항목"},
+                        },
+                    },
+                    "bindings_json": {"event_name": {"target": "행사명"}},
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(v2_resp.status_code, 201)
+        self.assertEqual(v2_resp.json()["version"]["version_number"], 2)
+
+        past_sub = self.client.get(
+            reverse("workspace:api_submission_detail", args=[sub_event["id"]])
+        )
+        self.assertEqual(past_sub.status_code, 200)
+        self.assertEqual(past_sub.json()["submission"]["template_version_number"], 1)
+        self.assertIn("participants", past_sub.json()["submission"]["schema_json"]["properties"])
+
+        # 6) 타 부서 일반 성도는 청년부 제출물 접근 불가 (403)
+        self.client.force_login(self.outsider)
+        denied = self.client.get(
+            reverse("workspace:api_submission_detail", args=[sub_event["id"]])
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_phase4_scenario_b_and_snapshot_immutability_during_approval(self):
+        self.client.force_login(self.pastor)
+
+        # 1) 행사 결과 보고서 작성 및 HWPX 원본 바이트 저장
+        tpls = {t["slug"]: t for t in self.client.get(reverse("workspace:api_templates")).json()["templates"]}
+        event_ver_id = tpls["event-report"]["latest_version"]["id"]
+        sub_resp = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": event_ver_id,
+                    "department_id": self.dept_youth.id,
+                    "data_json": {
+                        "event_name": "추수감사 청년 축제",
+                        "department_name": "청년부",
+                        "event_date": "2026-11-22",
+                        "participants": 65,
+                        "budget": 1500000,
+                        "expense": 1420000,
+                    },
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(sub_resp.status_code, 201)
+        sub_id = sub_resp.json()["submission"]["id"]
+        office_doc_id = sub_resp.json()["submission"]["office_document_id"]
+
+        original_hwpx = b"PK\x03\x04frozen-for-approval-v1"
+        save_v1 = self.client.put(
+            reverse("workspace:api_document_content", args=[office_doc_id]),
+            data=original_hwpx,
+            content_type="application/octet-stream",
+        )
+        self.assertEqual(save_v1.status_code, 200)
+        frozen_sha = save_v1.json()["document"]["content_sha256"]
+
+        # 2) 전자결재 상신 (결재자: 위원장)
+        submit_resp = self.client.post(
+            reverse("workspace:api_submit_submission_approval", args=[sub_id]),
+            data=json.dumps({"approvers": [self.chair.id], "note": "검토 부탁드립니다."}),
+            content_type="application/json",
+        )
+        self.assertEqual(submit_resp.status_code, 201)
+        approval_id = submit_resp.json()["approval_document"]["id"]
+        self.assertEqual(submit_resp.json()["snapshot"]["content_sha256"], frozen_sha)
+        self.assertTrue(submit_resp.json()["snapshot"]["is_approval_snapshot"])
+
+        # 3) 시나리오 E: 결재 진행 중 기안자가 원본 문서를 수정해도 승인 스냅샷 해시는 불변
+        mutated_hwpx = b"PK\x03\x04mutated-after-submit-v2"
+        save_v2 = self.client.put(
+            reverse("workspace:api_document_content", args=[office_doc_id]),
+            data=mutated_hwpx,
+            content_type="application/octet-stream",
+        )
+        self.assertEqual(save_v2.status_code, 200)
+        self.assertNotEqual(save_v2.json()["document"]["content_sha256"], frozen_sha)
+
+        # 4) 위원장 결재 승인 및 스냅샷 무결성 조회
+        self.client.force_login(self.chair)
+        snap_resp = self.client.get(reverse("workspace:api_approval_snapshots", args=[approval_id]))
+        self.assertEqual(snap_resp.status_code, 200)
+        self.assertEqual(snap_resp.json()["snapshots"][0]["content_sha256"], frozen_sha)
+
+        approve_resp = self.client.post(
+            reverse("workspace:api_approval_action", args=[approval_id]),
+            data=json.dumps({"action": "approve", "comment": "수고하셨습니다."}),
+            content_type="application/json",
+        )
+        self.assertEqual(approve_resp.status_code, 200)
+        self.assertEqual(approve_resp.json()["approval_document"]["status"], "COMPLETED")
+
+        # 5) 최종 승인 후 제출물 상태가 APPROVED로 동기화되고 덮어쓰기 수정은 차단됨
+        self.client.force_login(self.pastor)
+        sub_after = self.client.get(reverse("workspace:api_submission_detail", args=[sub_id]))
+        self.assertEqual(sub_after.json()["submission"]["status"], "APPROVED")
+
+        overwrite_denied = self.client.patch(
+            reverse("workspace:api_submission_detail", args=[sub_id]),
+            data=json.dumps({"title": "승인 후 무단 변경"}),
+            content_type="application/json",
+        )
+        self.assertEqual(overwrite_denied.status_code, 400)
+
+        # 6) 권한 없는 외부 사용자는 결재 스냅샷 조회 불가 (403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(
+            self.client.get(reverse("workspace:api_approval_snapshots", args=[approval_id])).status_code,
+            403,
+        )
+
+    def test_phase6_worship_studio_and_phase7_scenario_d_analytics(self):
+        self.client.force_login(self.pastor)
+
+        # Phase 6: 설교 등록 및 예배 순서 등록
+        sermon_resp = self.client.post(
+            reverse("workspace:api_sermons"),
+            data=json.dumps(
+                {
+                    "sermon_date": "2026-12-20",
+                    "service_type": "주일예배",
+                    "title": "성탄의 기쁨",
+                    "preacher": "김담임목사",
+                    "scripture": "누가복음 2:10-14",
+                    "series": "대림절 시리즈",
+                    "key_message": "온 백성에게 미칠 큰 기쁨의 좋은 소식",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(sermon_resp.status_code, 201)
+        sermon_id = sermon_resp.json()["sermon"]["id"]
+
+        worship_resp = self.client.post(
+            reverse("workspace:api_worship_services"),
+            data=json.dumps(
+                {
+                    "service_date": "2026-12-20",
+                    "service_name": "주일 2부 예배",
+                    "theme": "성탄 감사",
+                    "sermon_id": sermon_id,
+                    "hymns": [{"title": "기쁘다 구주 오셨네", "hymn_number": "115장"}],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(worship_resp.status_code, 201)
+        self.assertEqual(worship_resp.json()["service"]["sermon"]["id"], sermon_id)
+
+        # Phase 7 (시나리오 D): 임시저장 1건 + 최종 승인 1건 생성 후 공식 통계는 승인 건만 집계 확인
+        tpls = {t["slug"]: t for t in self.client.get(reverse("workspace:api_templates")).json()["templates"]}
+        event_ver_id = tpls["event-report"]["latest_version"]["id"]
+
+        draft_sub = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": event_ver_id,
+                    "department_id": self.dept_youth.id,
+                    "data_json": {
+                        "event_name": "미승인 임시 행사",
+                        "department_name": "청년부",
+                        "event_date": "2026-09-01",
+                        "participants": 999,
+                        "expense": 9999999,
+                    },
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(draft_sub.status_code, 201)
+
+        approved_sub = self.client.post(
+            reverse("workspace:api_submissions"),
+            data=json.dumps(
+                {
+                    "template_version_id": event_ver_id,
+                    "department_id": self.dept_youth.id,
+                    "data_json": {
+                        "event_name": "가을 성경학교",
+                        "department_name": "청년부",
+                        "event_date": "2026-10-10",
+                        "participants": 50,
+                        "expense": 1200000,
+                    },
+                }
+            ),
+            content_type="application/json",
+        )
+        sub_id = approved_sub.json()["submission"]["id"]
+
+        submit_res = self.client.post(
+            reverse("workspace:api_submit_submission_approval", args=[sub_id]),
+            data=json.dumps({"approvers": [self.chair.id]}),
+            content_type="application/json",
+        )
+        approval_id = submit_res.json()["approval_document"]["id"]
+
+        self.client.force_login(self.chair)
+        self.client.post(
+            reverse("workspace:api_approval_action", args=[approval_id]),
+            data=json.dumps({"action": "approve"}),
+            content_type="application/json",
+        )
+
+        # 공식 통계 (기본 only_approved=true) -> 승인된 1건(50명, 1,200,000원)만 집계
+        self.client.force_login(self.pastor)
+        stats_official = self.client.get(reverse("workspace:api_data_analytics") + "?year=2026")
+        self.assertEqual(stats_official.status_code, 200)
+        summary = stats_official.json()["summary"]
+        self.assertEqual(summary["submission_count"], 1)
+        self.assertEqual(summary["total_participants"], 50)
+        self.assertEqual(summary["total_amount_krw"], 1200000)
+
+        # CSV 내보내기 검증
+        csv_resp = self.client.get(reverse("workspace:api_data_export_csv") + "?year=2026")
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn("가을 성경학교", csv_resp.content.decode("utf-8"))
+        self.assertNotIn("미승인 임시 행사", csv_resp.content.decode("utf-8"))
+
+    def test_phase8_pii_masking_and_mcp_security_guardrails(self):
+        # 1) 개인정보 및 상담 메모 마스킹 검증
+        raw_text = "연락처 010-1234-5678, 이메일 pastor@church.kr, 주민번호 900101-1234567"
+        masked = mask_pii_text(raw_text)
+        self.assertNotIn("010-1234-5678", masked)
+        self.assertNotIn("pastor@church.kr", masked)
+        self.assertNotIn("900101-1234567", masked)
+
+        sanitized = sanitize_payload_for_ai(
+            {"title": "행사", "counseling_note": "비밀 상담 내용", "prayer_request": "개인 기도"}
+        )
+        self.assertEqual(sanitized["counseling_note"], "[민감정보 제외]")
+        self.assertEqual(sanitized["prayer_request"], "[민감정보 제외]")
+
+        # 2) MCP 도구 목록 조회 (기본 ai_enabled=False, pii_masking_enabled=True)
+        self.client.force_login(self.pastor)
+        tools_resp = self.client.get(reverse("workspace:api_mcp_tools"))
+        self.assertEqual(tools_resp.status_code, 200)
+        self.assertFalse(tools_resp.json()["ai_enabled"])
+        self.assertTrue(tools_resp.json()["pii_masking_enabled"])
+
+        # 3) 고권한 결재 승인 도구는 자율 실행 차단 (403)
+        blocked_resp = self.client.post(
+            reverse("workspace:api_mcp_call"),
+            data=json.dumps({"tool": "approval_approve", "arguments": {"approval_id": 1}}),
+            content_type="application/json",
+        )
+        self.assertEqual(blocked_resp.status_code, 403)
+
+        # 4) 허용된 template_list 호출 및 감사 로그 기록
+        ok_resp = self.client.post(
+            reverse("workspace:api_mcp_call"),
+            data=json.dumps({"tool": "template_list", "arguments": {}}),
+            content_type="application/json",
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertGreaterEqual(len(ok_resp.json()["result"]["templates"]), 2)
+        self.assertTrue(AuditLog.objects.filter(action="MCP_TOOL_CALL", target_id="template_list").exists())
+
+    def test_phase5_onlyoffice_adapter_config_and_callback_security(self):
+        import os
+        from unittest.mock import patch
+
+        self.client.force_login(self.pastor)
+        doc_resp = self.client.post(
+            reverse("workspace:api_documents"),
+            data=json.dumps({"title": "주보안내", "doc_type": "DOCX", "visibility": "PRIVATE"}),
+            content_type="application/json",
+        )
+        doc_id = doc_resp.json()["document"]["id"]
+
+        # 1) ONLYOFFICE_SERVER_URL 미설정 시 configured=False 폴백
+        with patch.dict(os.environ, {"ONLYOFFICE_SERVER_URL": ""}, clear=False):
+            cfg_off = self.client.get(reverse("workspace:api_onlyoffice_config", args=[doc_id]))
+            self.assertEqual(cfg_off.status_code, 200)
+            self.assertFalse(cfg_off.json()["configured"])
+
+        # 2) ONLYOFFICE_SERVER_URL 설정 시 script_url 및 서명된 callbackUrl 반환
+        with patch.dict(
+            os.environ, {"ONLYOFFICE_SERVER_URL": "https://onlyoffice.church.local"}, clear=False
+        ):
+            cfg_on = self.client.get(reverse("workspace:api_onlyoffice_config", args=[doc_id]))
+            self.assertEqual(cfg_on.status_code, 200)
+            self.assertTrue(cfg_on.json()["configured"])
+            self.assertEqual(cfg_on.json()["config"]["documentType"], "word")
+
+            # 타 사용자 접근 차단 (403)
+            self.client.force_login(self.outsider)
+            self.assertEqual(
+                self.client.get(reverse("workspace:api_onlyoffice_config", args=[doc_id])).status_code,
+                403,
+            )
+
+            # 위조된 서명 콜백 차단 (403)
+            bad_cb = self.client.post(
+                reverse("workspace:api_onlyoffice_callback", args=[doc_id])
+                + f"?uid={self.pastor.id}&sig=invalid_sig",
+                data=json.dumps({"status": 2, "url": "https://onlyoffice.church.local/file.docx"}),
+                content_type="application/json",
+            )
+            self.assertEqual(bad_cb.status_code, 403)
+
+    def test_v11_bulletin_home_social_whaleon_meeting_and_notifications(self):
+        # 1) 비로그인 상태에서 공개 홈페이지 접근 가능 & 내부 회의/문서는 401 차단
+        pub_home_init = self.client.get(reverse("workspace:api_public_home"))
+        self.assertEqual(pub_home_init.status_code, 200)
+        self.assertGreaterEqual(len(pub_home_init.json()["sections"]), 3)
+        self.assertEqual(self.client.get(reverse("workspace:api_meetings")).status_code, 401)
+
+        # 2) 목회자가 전자주보 초안 생성 (XSS 페이로드 정제 + 초안은 비공개 유지)
+        self.client.force_login(self.pastor)
+        b_resp = self.client.post(
+            reverse("workspace:api_bulletins"),
+            data=json.dumps(
+                {
+                    "service_date": "2026-12-20",
+                    "service_type": "주일예배",
+                    "title": "2026 성탄 주일 주보",
+                    "sermon_title": "임마누엘의 은혜",
+                    "preacher": "김담임목사",
+                    "scripture": "마태복음 1:23",
+                    "custom_html": "<script>alert('xss')</script><p onclick='evil()'>환영합니다</p>",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(b_resp.status_code, 201)
+        b_id = b_resp.json()["bulletin"]["id"]
+        self.assertEqual(b_resp.json()["bulletin"]["status"], "DRAFT")
+        self.assertNotIn("<script>", b_resp.json()["bulletin"]["public_html"])
+        self.assertNotIn("onclick", b_resp.json()["bulletin"]["public_html"])
+
+        # 초안 상태에서는 비로그인 공개 최신 주보에 노출되지 않아야 함
+        self.client.logout()
+        self.assertIsNone(self.client.get(reverse("workspace:api_public_bulletin_latest")).json()["bulletin"])
+
+        # 3) 발행(PUBLISHED) 전환 후 비로그인 열람 가능 + 알림 자동 생성
+        self.client.force_login(self.pastor)
+        pub_resp = self.client.post(
+            reverse("workspace:api_bulletin_transition", args=[b_id]),
+            data=json.dumps({"status": "PUBLISHED"}),
+            content_type="application/json",
+        )
+        self.assertEqual(pub_resp.status_code, 200)
+
+        self.client.logout()
+        latest_pub = self.client.get(reverse("workspace:api_public_bulletin_latest"))
+        self.assertEqual(latest_pub.status_code, 200)
+        self.assertEqual(latest_pub.json()["bulletin"]["title"], "2026 성탄 주일 주보")
+        by_date = self.client.get(reverse("workspace:api_public_bulletin_by_date", args=["2026-12-20"]))
+        self.assertEqual(by_date.status_code, 200)
+
+        # 4) SNS 콘텐츠 등록 (비공식 도메인 차단 400 + 공식 YouTube/Instagram 허용)
+        self.client.force_login(self.pastor)
+        bad_sns = self.client.post(
+            reverse("workspace:api_cms_social_posts"),
+            data=json.dumps(
+                {"provider": "youtube", "title": "악성", "external_url": "https://evil.example.com/v=1"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_sns.status_code, 400)
+
+        ok_yt = self.client.post(
+            reverse("workspace:api_cms_social_posts"),
+            data=json.dumps(
+                {
+                    "provider": "youtube",
+                    "title": "주일 설교 영상",
+                    "external_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(ok_yt.status_code, 201)
+        self.assertEqual(ok_yt.json()["post"]["embed_id"], "dQw4w9WgXcQ")
+
+        # 5) 네이버 웨일온 화상회의: 악성 링크 차단(400) + 공식 링크 등록 및 부서 격리
+        bad_meet = self.client.post(
+            reverse("workspace:api_meetings"),
+            data=json.dumps(
+                {
+                    "title": "피싱 회의",
+                    "start_at": "2026-12-21T20:00:00+09:00",
+                    "join_url": "https://phishing.example.com/join",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_meet.status_code, 400)
+
+        ok_meet = self.client.post(
+            reverse("workspace:api_meetings"),
+            data=json.dumps(
+                {
+                    "title": "청년부 임원 온라인 회의",
+                    "meeting_type": "COMMITTEE",
+                    "department_id": self.dept_youth.id,
+                    "start_at": "2026-12-21T20:00:00+09:00",
+                    "join_url": "https://whaleon.us/r/saenuree3-youth",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(ok_meet.status_code, 201)
+
+        # 같은 부서 위원장은 회의 및 알림 조회 가능, 타 부서 성도는 비공개 회의 미노출
+        self.client.force_login(self.chair)
+        chair_meetings = self.client.get(reverse("workspace:api_meetings")).json()["meetings"]
+        self.assertEqual(len(chair_meetings), 1)
+        chair_notifs = self.client.get(reverse("workspace:api_notifications")).json()
+        self.assertGreaterEqual(chair_notifs["unread_count"], 2)  # 주보 발행 + 회의 안내
+
+        self.client.force_login(self.outsider)
+        outsider_meetings = self.client.get(reverse("workspace:api_meetings")).json()["meetings"]
+        self.assertEqual(len(outsider_meetings), 0)

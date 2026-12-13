@@ -14,6 +14,17 @@ ALLOWED_HOSTS: list[str] = [
     '127.0.0.1',
 ]
 
+# Cloudflare Pages 등 외부 프론트엔드 도메인(쉼표 구분) 지원
+_extra_origins = [
+    o.strip().rstrip("/")
+    for o in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if o.strip()
+]
+CSRF_TRUSTED_ORIGINS: list[str] = _extra_origins
+
+# 저장소 기본 모드: 로컬 우선 (Google Drive는 추후 GOOGLE_DRIVE_ENABLED=true로 활성화)
+GOOGLE_DRIVE_ENABLED = os.getenv("GOOGLE_DRIVE_ENABLED", "false").lower() == "true"
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -24,10 +35,12 @@ INSTALLED_APPS = [
     # local apps
     "accounts",
     "approvals",
+    "workspace",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "workspace.cors_middleware.SimpleCorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",

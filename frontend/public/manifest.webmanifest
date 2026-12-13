@@ -1,0 +1,18 @@
+{
+  "name": "Church Workspace — 교회 통합 사역 플랫폼",
+  "short_name": "Church WS",
+  "description": "한국 교회 특화 통합 업무·문서·전자결재·예배 준비 플랫폼",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "ko-KR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

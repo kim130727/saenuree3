@@ -1,0 +1,11 @@
+from .base import StorageAdapter, StorageError
+from .google_drive import GoogleDriveAdapter
+from .local import LocalStorageAdapter
+
+
+def get_storage_adapter(provider: str, *, access_token: str | None = None) -> StorageAdapter:
+    if provider == LocalStorageAdapter.provider_name:
+        return LocalStorageAdapter()
+    if provider == GoogleDriveAdapter.provider_name:
+        return GoogleDriveAdapter(access_token=access_token)
+    raise StorageError(f"지원하지 않는 저장소 유형입니다: {provider}")
