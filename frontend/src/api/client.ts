@@ -211,6 +211,16 @@ export const workspaceApi = {
     );
   },
 
+  deleteDocument(id: number) {
+    return withStandaloneFallback(
+      () =>
+        apiRequest<{ ok: boolean }>(`/api/v1/documents/${id}/`, {
+          method: "DELETE",
+        }),
+      () => standaloneApi.deleteDocument(id)
+    );
+  },
+
   async uploadDocument(payload: {
     file: File;
     title?: string;

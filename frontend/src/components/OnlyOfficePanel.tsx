@@ -5,6 +5,7 @@ import type { OfficeDocumentItem } from "../types/workspace";
 
 interface OnlyOfficePanelProps {
   document: OfficeDocumentItem;
+  fullScreen?: boolean;
   onClose: () => void;
 }
 
@@ -19,7 +20,11 @@ declare global {
 /**
  * Phase 5: ONLYOFFICE DocumentServer 외부 어댑터 (AGPL 소스 비결합, 공식 api.js 동적 로드).
  */
-export default function OnlyOfficePanel({ document: doc, onClose }: OnlyOfficePanelProps) {
+export default function OnlyOfficePanel({
+  document: doc,
+  fullScreen = false,
+  onClose,
+}: OnlyOfficePanelProps) {
   const editorInstanceRef = useRef<{ destroyEditor?: () => void } | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("ONLYOFFICE DocumentServer 연결 중...");
@@ -74,24 +79,32 @@ export default function OnlyOfficePanel({ document: doc, onClose }: OnlyOfficePa
   }, [doc.id, containerId]);
 
   return (
-    <section className="bg-white rounded-2xl border-2 border-sky-200 overflow-hidden shadow-sm">
-      <div className="px-4 py-3 bg-sky-50 border-b border-sky-200 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-sky-600 text-white text-xs font-bold">ONLYOFFICE</span>
-          <h2 className="font-bold text-slate-900">{doc.title}</h2>
+    <section
+      className={
+        fullScreen
+          ? "bg-white flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden"
+          : "bg-white rounded-2xl border-2 border-sky-200 overflow-hidden shadow-sm flex flex-col h-[calc(100vh-140px)] min-h-[640px]"
+      }
+    >
+      {!fullScreen && (
+        <div className="px-4 py-2.5 bg-sky-50 border-b border-sky-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-sky-600 text-white text-xs font-bold">ONLYOFFICE</span>
+            <h2 className="font-bold text-slate-900">{doc.title}</h2>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+      )}
       {status === "loading" && (
-        <div className="p-10 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+        <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2 shrink-0">
           <Loader2 className="w-4 h-4 animate-spin" />
           {message}
         </div>
       )}
       {status === "error" && <div className="p-8 text-center text-sm text-rose-700">{message}</div>}
-      <div id={containerId} className="w-full h-[72vh] min-h-[540px]" />
+      <div id={containerId} className="flex-1 min-h-0 w-full" />
     </section>
   );
 }

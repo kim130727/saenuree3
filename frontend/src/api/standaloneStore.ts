@@ -185,6 +185,22 @@ async function getBinary(docId: number): Promise<Uint8Array | null> {
   });
 }
 
+async function deleteBinary(docId: number): Promise<void> {
+  binaryStore.delete(docId);
+  const db = await openBinaryDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(docId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 function createInitialState(): StandaloneState {
   const nowIso = new Date().toISOString();
   const today = nowIso.slice(0, 10);
@@ -866,6 +882,17 @@ export const standaloneApi = {
     doc.updated_at = new Date().toISOString();
     saveState(state);
     return { document: doc };
+  },
+
+  async deleteDocument(id: number) {
+    const state = loadState();
+    const idx = state.documents.findIndex((d) => d.id === id);
+    if (idx === -1) throw new Error("문서를 찾을 수 없습니다.");
+    state.documents.splice(idx, 1);
+    delete state.textContents[id];
+    await deleteBinary(id);
+    saveState(state);
+    return { ok: true };
   },
 
   async approvalsSummary() {

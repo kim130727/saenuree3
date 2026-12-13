@@ -13,9 +13,13 @@ import type { OfficeDocumentItem } from "../types/workspace";
 interface DocxEditorPanelProps {
   document: OfficeDocumentItem;
   canEdit: boolean;
+  fullScreen?: boolean;
   onUpdated: (updated: OfficeDocumentItem) => void;
   onSubmitApproval?: () => void;
   onSwitchOnlyOffice?: () => void;
+  onCreateNew?: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
   onClose: () => void;
 }
 
@@ -26,9 +30,13 @@ interface DocxEditorPanelProps {
 export default function DocxEditorPanel({
   document: doc,
   canEdit,
+  fullScreen = false,
   onUpdated,
   onSubmitApproval,
   onSwitchOnlyOffice,
+  onCreateNew,
+  onRename,
+  onDelete,
   onClose,
 }: DocxEditorPanelProps) {
   const editorApiRef = useRef<DocxEditorRef | null>(null);
@@ -136,7 +144,13 @@ export default function DocxEditorPanel({
   };
 
   return (
-    <section className="bg-white rounded-2xl border-2 border-blue-200 overflow-hidden shadow-sm">
+    <section
+      className={
+        fullScreen
+          ? "bg-white flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden"
+          : "bg-white rounded-2xl border-2 border-blue-200 overflow-hidden shadow-sm flex flex-col h-[calc(100vh-140px)] min-h-[640px]"
+      }
+    >
       <OfficeRibbon
         docTypeBadge="DOCX"
         badgeColorClass="bg-blue-600"
@@ -153,17 +167,23 @@ export default function DocxEditorPanel({
         onSave={() => void handleHostSave()}
         onSubmitApproval={onSubmitApproval}
         onSwitchOnlyOffice={onlyOfficeReady ? onSwitchOnlyOffice : undefined}
+        onCreateNew={onCreateNew}
+        onRename={onRename}
+        onDelete={onDelete}
         onClose={onClose}
+        compact={fullScreen}
       />
 
       {loading || !docBytes ? (
-        <div className="p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+        <div className="flex-1 min-h-0 p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" />
           BetterOffice DOCX WASM 엔진을 불러오는 중...
         </div>
       ) : (
-        <div className="w-full h-[72vh] min-h-[560px]">
+        <div className="flex-1 min-h-0 w-full overflow-hidden">
           <DocxEditor
+            className="w-full h-full"
+            style={{ width: "100%", height: "100%" }}
             documentBuffer={docBytes}
             fileName={`${doc.title}.docx`}
             readOnly={!canEdit}

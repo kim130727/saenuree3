@@ -21,12 +21,14 @@ import {
   Menu,
   Music,
   Newspaper,
+  Pencil,
   Plus,
   Presentation,
   Search,
   Send,
   Settings,
   Star,
+  Trash2,
   Upload,
   Users,
   Video,
@@ -277,10 +279,19 @@ export function App() {
     setViewMode("public");
   };
 
+  const openCreateModalForType = (docType?: string) => {
+    if (docType && ["HWPX", "DOCX", "XLSX", "PPTX", "HTML", "MD", "TXT"].includes(docType)) {
+      setNewDocType(docType);
+    } else if (docType === "HWP") {
+      setNewDocType("HWPX");
+    }
+    setCreateOpen(true);
+  };
+
   const handleCreateDoc = async () => {
     if (!newTitle.trim()) return;
     // 팝업 차단 방지를 위해 클릭 이벤트 내에서 새 탭을 먼저 확보
-    const preOpenedWin = !standaloneEditorDocId ? window.open("", "_blank") : null;
+    const preOpenedWin = window.open("", "_blank");
     const deptId =
       newVisibility === "DEPARTMENT" && me?.user?.departments[0]
         ? me.user.departments[0].department_id
@@ -300,6 +311,8 @@ export function App() {
       if (["HTML", "MD", "TXT", "HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF"].includes(res.document.doc_type)) {
         if (preOpenedWin && !preOpenedWin.closed) {
           preOpenedWin.location.href = `${window.location.origin}/?editorDocId=${res.document.id}`;
+        } else if (standaloneEditorDocId) {
+          window.location.href = `${window.location.origin}/?editorDocId=${res.document.id}`;
         } else {
           await handleOpenDoc(res.document.id);
         }
@@ -410,6 +423,37 @@ export function App() {
     await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
   };
 
+  const handleRenameDoc = async (doc: OfficeDocumentItem) => {
+    const nextTitle = window.prompt("새 문서 제목을 입력하세요:", doc.title);
+    if (nextTitle === null) return;
+    const trimmed = nextTitle.trim();
+    if (!trimmed || trimmed === doc.title) return;
+    try {
+      const res = await workspaceApi.updateDocument(doc.id, { title: trimmed });
+      updateTab(doc.id, (t) => ({ ...t, doc: res.document }));
+      await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "문서 이름 변경에 실패했습니다.");
+    }
+  };
+
+  const handleDeleteDoc = async (doc: OfficeDocumentItem) => {
+    const ok = window.confirm(`"${doc.title}" 문서를 삭제하시겠습니까?\n삭제된 문서는 목록에서 제거됩니다.`);
+    if (!ok) return;
+    try {
+      await workspaceApi.deleteDocument(doc.id);
+      handleCloseTab(doc.id);
+      if (standaloneEditorDocId && standaloneEditorDocId === doc.id) {
+        window.close();
+        window.location.href = "/";
+        return;
+      }
+      await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "문서 삭제에 실패했습니다.");
+    }
+  };
+
   if (loadingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-lg">
@@ -440,7 +484,7 @@ export function App() {
     );
   }
 
-  const renderActiveEditorPanel = () => {
+  const renderActiveEditorPanel = (fullScreen = false) => {
     if (!openedDoc) return null;
     const handleEditorClose = () => {
       if (standaloneEditorDocId) {
@@ -451,13 +495,16 @@ export function App() {
       }
       handleCloseTab(openedDoc.doc.id);
     };
+    const fallbackClass = fullScreen
+      ? "flex-1 min-h-0 w-full bg-white flex items-center justify-center text-sm text-slate-600"
+      : "bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-600";
 
     return (
       <>
         {(openedDoc.doc.doc_type === "HWP" || openedDoc.doc.doc_type === "HWPX") && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 한글 웹 에디터(@rhwp/editor) 청크를 불러오는 중...
               </div>
             }
@@ -466,12 +513,16 @@ export function App() {
               key={openedDoc.doc.id}
               document={openedDoc.doc}
               canEdit={openedDoc.canEdit}
+              fullScreen={fullScreen}
               onUpdated={(updated) => {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                 void refreshData();
                 void refreshDocuments(activeNav, searchQuery);
               }}
               onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onCreateNew={() => openCreateModalForType(openedDoc.doc.doc_type)}
+              onRename={() => void handleRenameDoc(openedDoc.doc)}
+              onDelete={() => void handleDeleteDoc(openedDoc.doc)}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -480,7 +531,7 @@ export function App() {
         {openedDoc.useOnlyOffice && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-sky-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 ONLYOFFICE 어댑터를 불러오는 중...
               </div>
             }
@@ -488,6 +539,7 @@ export function App() {
             <OnlyOfficePanel
               key={openedDoc.doc.id}
               document={openedDoc.doc}
+              fullScreen={fullScreen}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -496,7 +548,7 @@ export function App() {
         {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "DOCX" && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-blue-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 워드(@betteroffice/docx-react) WASM 편집기를 불러오는 중...
               </div>
             }
@@ -505,6 +557,7 @@ export function App() {
               key={openedDoc.doc.id}
               document={openedDoc.doc}
               canEdit={openedDoc.canEdit}
+              fullScreen={fullScreen}
               onUpdated={(updated) => {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                 void refreshData();
@@ -514,6 +567,9 @@ export function App() {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
               }
               onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onCreateNew={() => openCreateModalForType("DOCX")}
+              onRename={() => void handleRenameDoc(openedDoc.doc)}
+              onDelete={() => void handleDeleteDoc(openedDoc.doc)}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -522,7 +578,7 @@ export function App() {
         {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "PPTX" && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-amber-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 파워포인트(@betteroffice/pptx-react) WASM 편집기를 불러오는 중...
               </div>
             }
@@ -531,6 +587,7 @@ export function App() {
               key={openedDoc.doc.id}
               document={openedDoc.doc}
               canEdit={openedDoc.canEdit}
+              fullScreen={fullScreen}
               onUpdated={(updated) => {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                 void refreshData();
@@ -540,6 +597,9 @@ export function App() {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
               }
               onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onCreateNew={() => openCreateModalForType("PPTX")}
+              onRename={() => void handleRenameDoc(openedDoc.doc)}
+              onDelete={() => void handleDeleteDoc(openedDoc.doc)}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -548,7 +608,7 @@ export function App() {
         {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "XLSX" && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-emerald-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 엑셀(@betteroffice/xlsx-react) WASM 편집기를 불러오는 중...
               </div>
             }
@@ -557,12 +617,16 @@ export function App() {
               key={openedDoc.doc.id}
               document={openedDoc.doc}
               canEdit={openedDoc.canEdit}
+              fullScreen={fullScreen}
               onUpdated={(updated) => {
                 updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
                 void refreshData();
                 void refreshDocuments(activeNav, searchQuery);
               }}
               onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onCreateNew={() => openCreateModalForType("XLSX")}
+              onRename={() => void handleRenameDoc(openedDoc.doc)}
+              onDelete={() => void handleDeleteDoc(openedDoc.doc)}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -571,7 +635,7 @@ export function App() {
         {openedDoc.doc.doc_type === "PDF" && (
           <Suspense
             fallback={
-              <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center text-sm text-slate-600">
+              <div className={fallbackClass}>
                 PDF 뷰어를 불러오는 중...
               </div>
             }
@@ -579,6 +643,7 @@ export function App() {
             <PdfPreviewPanel
               key={openedDoc.doc.id}
               document={openedDoc.doc}
+              fullScreen={fullScreen}
               onClose={handleEditorClose}
             />
           </Suspense>
@@ -588,7 +653,7 @@ export function App() {
           ["HTML", "MD", "TXT"].includes(openedDoc.doc.doc_type) && (
             <Suspense
               fallback={
-                <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
+                <div className={fallbackClass}>
                   HTML / Markdown 시각적 편집기를 불러오는 중...
                 </div>
               }
@@ -598,12 +663,15 @@ export function App() {
                 document={openedDoc.doc}
                 content={openedDoc.content}
                 canEdit={openedDoc.canEdit}
+                fullScreen={fullScreen}
                 saveMessage={saveMessage}
                 onChange={(nextContent) =>
                   updateTab(openedDoc.doc.id, (t) => ({ ...t, content: nextContent }))
                 }
                 onSave={handleSaveDoc}
                 onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onRename={() => void handleRenameDoc(openedDoc.doc)}
+                onDelete={() => void handleDeleteDoc(openedDoc.doc)}
                 onClose={handleEditorClose}
               />
             </Suspense>
@@ -638,25 +706,143 @@ export function App() {
     );
   };
 
+  const renderCreateDocModal = () => {
+    if (!createOpen) return null;
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">새 문서 만들기</h2>
+            <button onClick={() => setCreateOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">문서 제목</label>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="예: 2026년 청년부 수련회 계획서"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">문서 형식</label>
+                <select
+                  value={newDocType}
+                  onChange={(e) => setNewDocType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                >
+                  <option value="HWPX">한글 (.hwpx)</option>
+                  <option value="DOCX">워드 (.docx)</option>
+                  <option value="XLSX">엑셀 (.xlsx)</option>
+                  <option value="PPTX">파워포인트 (.pptx)</option>
+                  <option value="MD">Markdown (.md)</option>
+                  <option value="HTML">전자주보 / 홈페이지 HTML (.html)</option>
+                  <option value="TXT">텍스트 (.txt)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">공개 범위</label>
+                <select
+                  value={newVisibility}
+                  onChange={(e) => setNewVisibility(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                >
+                  <option value="PRIVATE">개인 문서</option>
+                  <option value="DEPARTMENT" disabled={!me.user?.departments.length}>
+                    부서 문서
+                  </option>
+                  <option value="OFFICIAL">공식 문서</option>
+                </select>
+              </div>
+            </div>
+            {(newDocType === "MD" || newDocType === "TXT" || newDocType === "HTML") && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">초기 내용</label>
+                <textarea
+                  rows={4}
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                  placeholder="문서 초안을 입력하세요..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium cursor-pointer"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCreateDoc()}
+              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 cursor-pointer"
+            >
+              생성
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // 새 브라우저 탭 전용 전체 화면 오피스 작업 모드 (?editorDocId=...)
   if (standaloneEditorDocId) {
     return (
-      <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-        <header className="h-12 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 sticky top-0 z-20">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-bold text-indigo-700 text-sm shrink-0">Church Office</span>
+      <div className="h-dvh w-screen overflow-hidden bg-white text-slate-900 flex flex-col">
+        <header className="h-9 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-3 shrink-0 z-20">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-bold text-indigo-700 text-xs shrink-0">Church Office</span>
             <span className="text-slate-300">|</span>
-            <span className="text-sm font-semibold text-slate-800 truncate">
+            <span className="text-xs font-semibold text-slate-800 truncate">
               {openedDoc ? openedDoc.doc.title : "문서 불러오는 중..."}
             </span>
+            {openedDoc?.canEdit && (
+              <button
+                type="button"
+                onClick={() => void handleRenameDoc(openedDoc.doc)}
+                className="p-1 rounded text-slate-400 hover:text-indigo-700 hover:bg-slate-200/70 cursor-pointer shrink-0"
+                title="문서 이름 변경"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openCreateModalForType(openedDoc?.doc.doc_type)}
+              className="px-2 py-0.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              title="새 오피스 문서 생성"
+            >
+              <Plus className="w-3 h-3" />
+              새 파일
+            </button>
+            {openedDoc?.canEdit && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteDoc(openedDoc.doc)}
+                className="px-2 py-0.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                title="현재 문서 삭제"
+              >
+                <Trash2 className="w-3 h-3" />
+                삭제
+              </button>
+            )}
+            <span className="hidden md:inline text-[11px] text-slate-500 ml-1">
               {me.user.display_name} ({me.church.name})
             </span>
             <a
               href="/"
-              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+              className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-700"
             >
               워크스페이스 홈
             </a>
@@ -666,32 +852,38 @@ export function App() {
                 window.close();
                 window.location.href = "/";
               }}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+              className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold cursor-pointer"
             >
               탭 닫기
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-3 lg:p-4 w-full">
+        <main className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
           {standaloneLoadError ? (
-            <div className="max-w-lg mx-auto mt-12 bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
-              <div className="text-rose-700 font-semibold text-sm">{standaloneLoadError}</div>
-              <a
-                href="/"
-                className="inline-block px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
-              >
-                워크스페이스로 돌아가기
-              </a>
+            <div className="flex-1 flex items-center justify-center p-6 bg-slate-50">
+              <div className="max-w-lg w-full bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
+                <div className="text-rose-700 font-semibold text-sm">{standaloneLoadError}</div>
+                <a
+                  href="/"
+                  className="inline-block px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                >
+                  워크스페이스로 돌아가기
+                </a>
+              </div>
             </div>
           ) : openedDoc ? (
-            renderActiveEditorPanel()
+            renderActiveEditorPanel(true)
           ) : (
-            <div className="max-w-lg mx-auto mt-12 bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-600">
-              문서를 새 작업 탭으로 불러오는 중...
+            <div className="flex-1 flex items-center justify-center p-6 bg-slate-50">
+              <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-600">
+                문서를 새 작업 탭으로 불러오는 중...
+              </div>
             </div>
           )}
         </main>
+
+        {renderCreateDocModal()}
 
         {approvalDocTarget && (
           <ApprovalSubmitModal
@@ -858,7 +1050,11 @@ export function App() {
         </header>
 
         {/* 본문 컨텐츠 (모바일 하단 탭 공간 확보) */}
-        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+        <main
+          className={`flex-1 p-4 lg:p-6 pb-24 lg:pb-8 w-full mx-auto space-y-6 ${
+            openedDoc ? "max-w-none" : "max-w-6xl"
+          }`}
+        >
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
             <>
@@ -927,15 +1123,44 @@ export function App() {
                               {doc.doc_type} · {doc.visibility_label} · v{doc.version}
                             </div>
                           </button>
-                          <button
-                            onClick={() => void handleToggleStar(doc)}
-                            className="p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
-                            aria-label="즐겨찾기"
-                          >
-                            <Star
-                              className={`w-4 h-4 ${doc.is_starred ? "fill-amber-400 text-amber-400" : ""}`}
-                            />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenDoc(doc.id)}
+                              className="px-2 py-1 rounded bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-medium cursor-pointer"
+                              title="편집기 열기"
+                            >
+                              편집
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleRenameDoc(doc)}
+                              className="p-1.5 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                              title="이름 변경"
+                              aria-label="이름 변경"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleStar(doc)}
+                              className="p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
+                              aria-label="즐겨찾기"
+                            >
+                              <Star
+                                className={`w-4 h-4 ${doc.is_starred ? "fill-amber-400 text-amber-400" : ""}`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteDoc(doc)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title="삭제"
+                              aria-label="문서 삭제"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -1070,8 +1295,25 @@ export function App() {
                             {doc.department ? ` (${doc.department.name})` : ""}
                           </td>
                           <td className="py-3 px-3 text-slate-500">v{doc.version}</td>
-                          <td className="py-3 pl-3 text-right space-x-2 whitespace-nowrap">
+                          <td className="py-3 pl-3 text-right space-x-1.5 whitespace-nowrap">
                             <button
+                              type="button"
+                              onClick={() => void handleOpenDoc(doc.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-semibold cursor-pointer"
+                              title="편집기에서 열기"
+                            >
+                              편집
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleRenameDoc(doc)}
+                              className="inline-flex p-1.5 text-slate-500 hover:text-indigo-600 cursor-pointer"
+                              title="이름 변경"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setApprovalDocTarget(doc)}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold cursor-pointer"
                               title="전자결재 상신"
@@ -1080,6 +1322,7 @@ export function App() {
                               상신
                             </button>
                             <button
+                              type="button"
                               onClick={() => void handleToggleStar(doc)}
                               className="inline-flex p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
                               title="즐겨찾기"
@@ -1095,6 +1338,14 @@ export function App() {
                             >
                               <Download className="w-4 h-4" />
                             </a>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteDoc(doc)}
+                              className="inline-flex p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title="문서 삭제"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -1425,88 +1676,7 @@ export function App() {
       </div>
 
       {/* 새 문서 생성 모달 */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">새 문서 만들기</h2>
-              <button onClick={() => setCreateOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">문서 제목</label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="예: 2026년 청년부 수련회 계획서"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">문서 형식</label>
-                  <select
-                    value={newDocType}
-                    onChange={(e) => setNewDocType(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  >
-                    <option value="MD">Markdown (.md)</option>
-                    <option value="HTML">전자주보 / 홈페이지 HTML (.html)</option>
-                    <option value="TXT">텍스트 (.txt)</option>
-                    <option value="HWPX">한글 (.hwpx)</option>
-                    <option value="DOCX">워드 (.docx)</option>
-                    <option value="XLSX">엑셀 (.xlsx)</option>
-                    <option value="PPTX">파워포인트 (.pptx)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">공개 범위</label>
-                  <select
-                    value={newVisibility}
-                    onChange={(e) => setNewVisibility(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  >
-                    <option value="PRIVATE">개인 문서</option>
-                    <option value="DEPARTMENT" disabled={!me.user.departments.length}>
-                      부서 문서
-                    </option>
-                    <option value="OFFICIAL">공식 문서</option>
-                  </select>
-                </div>
-              </div>
-              {(newDocType === "MD" || newDocType === "TXT" || newDocType === "HTML") && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">초기 내용</label>
-                  <textarea
-                    rows={4}
-                    value={newContent}
-                    onChange={(e) => setNewContent(e.target.value)}
-                    placeholder="문서 초안을 입력하세요..."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setCreateOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium"
-              >
-                취소
-              </button>
-              <button
-                onClick={() => void handleCreateDoc()}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 cursor-pointer"
-              >
-                생성
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderCreateDocModal()}
       {/* 모바일 하단 빠른 내비게이션 (Phase 9 모바일 UX 최적화) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5">
         {(

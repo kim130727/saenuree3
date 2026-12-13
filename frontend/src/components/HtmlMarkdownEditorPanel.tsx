@@ -10,10 +10,12 @@ import {
   List,
   Monitor,
   Newspaper,
+  Pencil,
   Save,
   Send,
   Smartphone,
   Table2,
+  Trash2,
   X,
 } from "lucide-react";
 import { OfficeStatusBar } from "./OfficeRibbon";
@@ -23,10 +25,13 @@ interface HtmlMarkdownEditorPanelProps {
   document: OfficeDocumentItem;
   content: string;
   canEdit: boolean;
+  fullScreen?: boolean;
   saveMessage: string;
   onChange: (nextContent: string) => void;
   onSave: () => Promise<void>;
   onSubmitApproval?: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
   onClose: () => void;
 }
 
@@ -142,10 +147,13 @@ export function HtmlMarkdownEditorPanel({
   document: doc,
   content,
   canEdit,
+  fullScreen = false,
   saveMessage,
   onChange,
   onSave,
   onSubmitApproval,
+  onRename,
+  onDelete,
   onClose,
 }: HtmlMarkdownEditorPanelProps) {
   const isHtml = doc.doc_type === "HTML";
@@ -179,9 +187,15 @@ export function HtmlMarkdownEditorPanel({
   };
 
   return (
-    <section className="bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-xs">
+    <section
+      className={
+        fullScreen
+          ? "bg-white flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden"
+          : "bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-xs flex flex-col h-[calc(100vh-140px)] min-h-[600px]"
+      }
+    >
       {/* 상단 툴바 */}
-      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-bold">
             {doc.doc_type}
@@ -264,6 +278,18 @@ export function HtmlMarkdownEditorPanel({
             </button>
           )}
 
+          {canEdit && onRename && (
+            <button
+              type="button"
+              onClick={onRename}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+              title="문서 이름 변경"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              이름 변경
+            </button>
+          )}
+
           {canEdit && (
             <button
               type="button"
@@ -272,6 +298,18 @@ export function HtmlMarkdownEditorPanel({
             >
               <Save className="w-3.5 h-3.5" />
               저장
+            </button>
+          )}
+
+          {canEdit && onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              title="문서 삭제"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              삭제
             </button>
           )}
 
@@ -288,7 +326,7 @@ export function HtmlMarkdownEditorPanel({
 
       {/* 서식 & 교회 템플릿 스니펫 리본 */}
       {canEdit && viewMode !== "visual" && (
-        <div className="px-4 py-1.5 bg-white border-b border-slate-200 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="px-3 py-1.5 bg-white border-b border-slate-200 flex flex-wrap items-center gap-1.5 text-xs shrink-0">
           <button
             type="button"
             onClick={() => insertSnippet(isHtml ? "<h2>" : "## ", isHtml ? "</h2>\n" : "")}
@@ -355,30 +393,29 @@ export function HtmlMarkdownEditorPanel({
 
       {/* 본문 편집 + 실시간 미리보기 */}
       <div
-        className={`grid ${
+        className={`flex-1 min-h-0 overflow-hidden grid ${
           viewMode === "split" ? "grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200" : "grid-cols-1"
         }`}
       >
         {viewMode !== "visual" && (
-          <div className="p-3 bg-slate-950/2">
+          <div className="p-3 bg-slate-950/2 flex flex-col min-h-0 h-full">
             <textarea
               ref={textareaRef}
               value={content}
               readOnly={!canEdit}
               onChange={(e) => onChange(e.target.value)}
-              rows={18}
               placeholder={
                 isHtml
                   ? "전자주보 또는 교회 홈페이지 HTML을 작성하세요..."
                   : "Markdown(# 제목, **굵게**, - 목록)으로 작성하세요..."
               }
-              className="w-full h-full min-h-[420px] p-3 rounded-xl border border-slate-300 bg-white font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full flex-1 min-h-0 p-3 rounded-xl border border-slate-300 bg-white font-mono text-xs leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         )}
 
         {viewMode !== "source" && (
-          <div className="p-4 bg-slate-50/70 overflow-auto min-h-[440px]">
+          <div className="p-4 bg-slate-50/70 overflow-auto min-h-0 h-full">
             <div
               className={`mx-auto bg-white rounded-xl border border-slate-200 p-5 shadow-2xs transition-all ${
                 viewport === "mobile" ? "max-w-[390px]" : "w-full"

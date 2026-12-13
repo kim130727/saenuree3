@@ -7,16 +7,24 @@ import type { OfficeDocumentItem } from "../types/workspace";
 interface HwpEditorPanelProps {
   document: OfficeDocumentItem;
   canEdit: boolean;
+  fullScreen?: boolean;
   onUpdated: (updated: OfficeDocumentItem) => void;
   onSubmitApproval?: () => void;
+  onCreateNew?: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
   onClose: () => void;
 }
 
 export default function HwpEditorPanel({
   document: doc,
   canEdit,
+  fullScreen = false,
   onUpdated,
   onSubmitApproval,
+  onCreateNew,
+  onRename,
+  onDelete,
   onClose,
 }: HwpEditorPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -189,7 +197,13 @@ export default function HwpEditorPanel({
   };
 
   return (
-    <section className="bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-sm">
+    <section
+      className={
+        fullScreen
+          ? "bg-white flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden"
+          : "bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-sm flex flex-col h-[calc(100vh-140px)] min-h-[640px]"
+      }
+    >
       <OfficeRibbon
         docTypeBadge={doc.doc_type}
         badgeColorClass="bg-indigo-600"
@@ -213,7 +227,11 @@ export default function HwpEditorPanel({
         onPrint={() => void handlePrintPdf()}
         onApplyFields={hasTemplateBindings ? () => void handleApplyTemplateBindings() : undefined}
         onSubmitApproval={onSubmitApproval}
+        onCreateNew={onCreateNew}
+        onRename={onRename}
+        onDelete={onDelete}
         onClose={onClose}
+        compact={fullScreen}
         extraControls={
           canEdit ? (
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 ml-2 cursor-pointer">
@@ -231,7 +249,7 @@ export default function HwpEditorPanel({
 
       {/* 누름틀 필드 감지 요약 (Phase 3 템플릿 바인딩 기반) */}
       {detectedFields.length > 0 && (
-        <div className="px-4 py-2 bg-indigo-50/70 border-b border-indigo-100 text-xs text-indigo-800 flex flex-wrap items-center gap-2">
+        <div className="px-4 py-1.5 bg-indigo-50/70 border-b border-indigo-100 text-xs text-indigo-800 flex flex-wrap items-center gap-2 shrink-0">
           <span className="font-semibold">감지된 누름틀 필드 ({detectedFields.length}):</span>
           {detectedFields.slice(0, 12).map((field) => (
             <span key={field} className="px-2 py-0.5 rounded bg-white border border-indigo-200">
@@ -242,7 +260,10 @@ export default function HwpEditorPanel({
       )}
 
       {/* @rhwp/editor iframe 컨테이너 */}
-      <div ref={containerRef} className="w-full h-[72vh] min-h-[540px] bg-white" />
+      <div
+        ref={containerRef}
+        className="flex-1 min-h-0 w-full bg-white [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:block"
+      />
 
       <OfficeStatusBar
         engineLabel="@rhwp/editor WASM (MIT)"
