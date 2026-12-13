@@ -104,9 +104,23 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function App() {
+  const standaloneEditorDocId = (() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("editorDocId");
+      if (!raw) return null;
+      const parsed = Number(raw);
+      return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  })();
+
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">("public");
+  const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">(
+    standaloneEditorDocId ? "workspace" : "public"
+  );
+  const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [activeNav, setActiveNav] = useState<NavKey>("home");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -211,6 +225,33 @@ export function App() {
     }
   }, [me?.authenticated, activeNav]);
 
+  // 새 브라우저 탭(?editorDocId=...)으로 열린 경우 해당 문서를 자동 로드
+  useEffect(() => {
+    if (!standaloneEditorDocId || !me?.authenticated) return;
+    setStandaloneLoadError("");
+    void loadDocInline(standaloneEditorDocId).catch((err) => {
+      setStandaloneLoadError(err instanceof Error ? err.message : "문서를 불러오지 못했습니다.");
+    });
+  }, [standaloneEditorDocId, me?.authenticated]);
+
+  // 전용 편집 탭에서 브라우저 탭 제목을 문서 제목으로 동기화
+  useEffect(() => {
+    if (standaloneEditorDocId && openedDoc) {
+      document.title = `${openedDoc.doc.title} — Church Workspace`;
+    }
+  }, [standaloneEditorDocId, openedDoc?.doc.title]);
+
+  // 다른 브라우저 탭에서 문서를 저장하고 돌아왔을 때 목록 자동 갱신
+  useEffect(() => {
+    if (standaloneEditorDocId || !me?.authenticated) return;
+    const onFocus = () => {
+      void refreshData();
+      void refreshDocuments(activeNav, searchQuery);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [standaloneEditorDocId, me?.authenticated, activeNav, searchQuery]);
+
   const handleLogin = async (username: string, password: string) => {
     const res = await workspaceApi.login(username, password);
     setMe(res);
@@ -238,23 +279,36 @@ export function App() {
 
   const handleCreateDoc = async () => {
     if (!newTitle.trim()) return;
+    // 팝업 차단 방지를 위해 클릭 이벤트 내에서 새 탭을 먼저 확보
+    const preOpenedWin = !standaloneEditorDocId ? window.open("", "_blank") : null;
     const deptId =
       newVisibility === "DEPARTMENT" && me?.user?.departments[0]
         ? me.user.departments[0].department_id
         : null;
-    const res = await workspaceApi.createDocument({
-      title: newTitle.trim(),
-      doc_type: newDocType,
-      visibility: newVisibility,
-      department_id: deptId,
-      content: newContent,
-    });
-    setCreateOpen(false);
-    setNewTitle("");
-    setNewContent("");
-    await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
-    if (["HTML", "MD", "TXT", "HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF"].includes(res.document.doc_type)) {
-      await handleOpenDoc(res.document.id);
+    try {
+      const res = await workspaceApi.createDocument({
+        title: newTitle.trim(),
+        doc_type: newDocType,
+        visibility: newVisibility,
+        department_id: deptId,
+        content: newContent,
+      });
+      setCreateOpen(false);
+      setNewTitle("");
+      setNewContent("");
+      await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
+      if (["HTML", "MD", "TXT", "HWP", "HWPX", "DOCX", "XLSX", "PPTX", "PDF"].includes(res.document.doc_type)) {
+        if (preOpenedWin && !preOpenedWin.closed) {
+          preOpenedWin.location.href = `${window.location.origin}/?editorDocId=${res.document.id}`;
+        } else {
+          await handleOpenDoc(res.document.id);
+        }
+      } else {
+        preOpenedWin?.close();
+      }
+    } catch (err) {
+      preOpenedWin?.close();
+      throw err;
     }
   };
 
@@ -302,7 +356,7 @@ export function App() {
     });
   };
 
-  const handleOpenDoc = async (docId: number) => {
+  const loadDocInline = async (docId: number) => {
     setSaveMessage("");
     if (openTabs.some((t) => t.doc.id === docId)) {
       setActiveTabId(docId);
@@ -316,6 +370,22 @@ export function App() {
     };
     setOpenTabs((prev) => (prev.some((t) => t.doc.id === docId) ? prev : [...prev, nextTab]));
     setActiveTabId(docId);
+  };
+
+  const openEditorInNewBrowserTab = (docId: number): boolean => {
+    const url = `${window.location.origin}/?editorDocId=${docId}`;
+    const win = window.open(url, "_blank");
+    return Boolean(win);
+  };
+
+  const handleOpenDoc = async (docId: number) => {
+    // 기본 동작: 오피스 문서는 넓은 전체 화면 작업이 가능하도록 새 브라우저 탭으로 연다.
+    if (!standaloneEditorDocId) {
+      const opened = openEditorInNewBrowserTab(docId);
+      if (opened) return;
+    }
+    // 팝업 차단 등으로 새 탭 열기가 실패하면 현재 화면에 안전하게 폴백
+    await loadDocInline(docId);
   };
 
   const handleSaveDoc = async () => {
@@ -367,6 +437,274 @@ export function App() {
         onSignup={handleSignup}
         onBackToHome={() => setViewMode("public")}
       />
+    );
+  }
+
+  const renderActiveEditorPanel = () => {
+    if (!openedDoc) return null;
+    const handleEditorClose = () => {
+      if (standaloneEditorDocId) {
+        window.close();
+        // 스크립트로 열리지 않은 탭이라 window.close()가 무시될 경우 워크스페이스 홈으로 이동
+        window.location.href = "/";
+        return;
+      }
+      handleCloseTab(openedDoc.doc.id);
+    };
+
+    return (
+      <>
+        {(openedDoc.doc.doc_type === "HWP" || openedDoc.doc.doc_type === "HWPX") && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
+                한글 웹 에디터(@rhwp/editor) 청크를 불러오는 중...
+              </div>
+            }
+          >
+            <HwpEditorPanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              canEdit={openedDoc.canEdit}
+              onUpdated={(updated) => {
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
+                void refreshData();
+                void refreshDocuments(activeNav, searchQuery);
+              }}
+              onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {openedDoc.useOnlyOffice && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-sky-200 p-10 text-center text-sm text-slate-600">
+                ONLYOFFICE 어댑터를 불러오는 중...
+              </div>
+            }
+          >
+            <OnlyOfficePanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "DOCX" && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-blue-200 p-10 text-center text-sm text-slate-600">
+                워드(@betteroffice/docx-react) WASM 편집기를 불러오는 중...
+              </div>
+            }
+          >
+            <DocxEditorPanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              canEdit={openedDoc.canEdit}
+              onUpdated={(updated) => {
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
+                void refreshData();
+                void refreshDocuments(activeNav, searchQuery);
+              }}
+              onSwitchOnlyOffice={() =>
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
+              }
+              onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "PPTX" && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-amber-200 p-10 text-center text-sm text-slate-600">
+                파워포인트(@betteroffice/pptx-react) WASM 편집기를 불러오는 중...
+              </div>
+            }
+          >
+            <PptxEditorPanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              canEdit={openedDoc.canEdit}
+              onUpdated={(updated) => {
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
+                void refreshData();
+                void refreshDocuments(activeNav, searchQuery);
+              }}
+              onSwitchOnlyOffice={() =>
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
+              }
+              onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {!openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "XLSX" && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-emerald-200 p-10 text-center text-sm text-slate-600">
+                엑셀(@betteroffice/xlsx-react) WASM 편집기를 불러오는 중...
+              </div>
+            }
+          >
+            <SpreadsheetPanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              canEdit={openedDoc.canEdit}
+              onUpdated={(updated) => {
+                updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
+                void refreshData();
+                void refreshDocuments(activeNav, searchQuery);
+              }}
+              onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {openedDoc.doc.doc_type === "PDF" && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center text-sm text-slate-600">
+                PDF 뷰어를 불러오는 중...
+              </div>
+            }
+          >
+            <PdfPreviewPanel
+              key={openedDoc.doc.id}
+              document={openedDoc.doc}
+              onClose={handleEditorClose}
+            />
+          </Suspense>
+        )}
+
+        {!openedDoc.useOnlyOffice &&
+          ["HTML", "MD", "TXT"].includes(openedDoc.doc.doc_type) && (
+            <Suspense
+              fallback={
+                <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
+                  HTML / Markdown 시각적 편집기를 불러오는 중...
+                </div>
+              }
+            >
+              <HtmlMarkdownEditorPanel
+                key={openedDoc.doc.id}
+                document={openedDoc.doc}
+                content={openedDoc.content}
+                canEdit={openedDoc.canEdit}
+                saveMessage={saveMessage}
+                onChange={(nextContent) =>
+                  updateTab(openedDoc.doc.id, (t) => ({ ...t, content: nextContent }))
+                }
+                onSave={handleSaveDoc}
+                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
+                onClose={handleEditorClose}
+              />
+            </Suspense>
+          )}
+
+        {!openedDoc.useOnlyOffice &&
+          !["HWP", "HWPX", "DOCX", "PPTX", "XLSX", "PDF", "HTML", "MD", "TXT"].includes(
+            openedDoc.doc.doc_type
+          ) && (
+            <section className="bg-white rounded-2xl border-2 border-indigo-200 p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold">{openedDoc.doc.title}</h2>
+                  <p className="text-xs text-slate-500">
+                    {openedDoc.doc.doc_type} · v{openedDoc.doc.version}
+                  </p>
+                </div>
+                <button
+                  onClick={handleEditorClose}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 추후 확장 어댑터로
+                연결됩니다.
+              </div>
+            </section>
+          )}
+      </>
+    );
+  };
+
+  // 새 브라우저 탭 전용 전체 화면 오피스 작업 모드 (?editorDocId=...)
+  if (standaloneEditorDocId) {
+    return (
+      <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+        <header className="h-12 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 sticky top-0 z-20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="font-bold text-indigo-700 text-sm shrink-0">Church Office</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-sm font-semibold text-slate-800 truncate">
+              {openedDoc ? openedDoc.doc.title : "문서 불러오는 중..."}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline text-xs text-slate-500">
+              {me.user.display_name} ({me.church.name})
+            </span>
+            <a
+              href="/"
+              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+            >
+              워크스페이스 홈
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                window.close();
+                window.location.href = "/";
+              }}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+            >
+              탭 닫기
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-3 lg:p-4 w-full">
+          {standaloneLoadError ? (
+            <div className="max-w-lg mx-auto mt-12 bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
+              <div className="text-rose-700 font-semibold text-sm">{standaloneLoadError}</div>
+              <a
+                href="/"
+                className="inline-block px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+              >
+                워크스페이스로 돌아가기
+              </a>
+            </div>
+          ) : openedDoc ? (
+            renderActiveEditorPanel()
+          ) : (
+            <div className="max-w-lg mx-auto mt-12 bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-600">
+              문서를 새 작업 탭으로 불러오는 중...
+            </div>
+          )}
+        </main>
+
+        {approvalDocTarget && (
+          <ApprovalSubmitModal
+            targetType="document"
+            targetId={approvalDocTarget.id}
+            defaultTitle={approvalDocTarget.title}
+            onSubmitted={async () => {
+              await refreshData();
+            }}
+            onClose={() => setApprovalDocTarget(null)}
+          />
+        )}
+      </div>
     );
   }
 
@@ -1055,6 +1393,17 @@ export function App() {
                   </div>
                 );
               })}
+              {openedDoc && (
+                <button
+                  type="button"
+                  onClick={() => openEditorInNewBrowserTab(openedDoc.doc.id)}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  title="현재 문서를 넓은 새 브라우저 탭에서 열기"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  새 탭에서 크게 열기
+                </button>
+              )}
               {openTabs.length > 1 && (
                 <button
                   type="button"
@@ -1070,193 +1419,8 @@ export function App() {
             </div>
           )}
 
-          {/* 열려있는 문서 편집/미리보기 패널 */}
-          {openedDoc && (openedDoc.doc.doc_type === "HWP" || openedDoc.doc.doc_type === "HWPX") && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
-                  한글 웹 에디터(@rhwp/editor) 청크를 불러오는 중...
-                </div>
-              }
-            >
-              <HwpEditorPanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                canEdit={openedDoc.canEdit}
-                onUpdated={(updated) => {
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
-                  void refreshData();
-                  void refreshDocuments(activeNav, searchQuery);
-                }}
-                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc && openedDoc.useOnlyOffice && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-sky-200 p-10 text-center text-sm text-slate-600">
-                  ONLYOFFICE 어댑터를 불러오는 중...
-                </div>
-              }
-            >
-              <OnlyOfficePanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc && !openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "DOCX" && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-blue-200 p-10 text-center text-sm text-slate-600">
-                  워드(@betteroffice/docx-react) WASM 편집기를 불러오는 중...
-                </div>
-              }
-            >
-              <DocxEditorPanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                canEdit={openedDoc.canEdit}
-                onUpdated={(updated) => {
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
-                  void refreshData();
-                  void refreshDocuments(activeNav, searchQuery);
-                }}
-                onSwitchOnlyOffice={() =>
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
-                }
-                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc && !openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "PPTX" && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-amber-200 p-10 text-center text-sm text-slate-600">
-                  파워포인트(@betteroffice/pptx-react) WASM 편집기를 불러오는 중...
-                </div>
-              }
-            >
-              <PptxEditorPanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                canEdit={openedDoc.canEdit}
-                onUpdated={(updated) => {
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
-                  void refreshData();
-                  void refreshDocuments(activeNav, searchQuery);
-                }}
-                onSwitchOnlyOffice={() =>
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, useOnlyOffice: true }))
-                }
-                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc && !openedDoc.useOnlyOffice && openedDoc.doc.doc_type === "XLSX" && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-emerald-200 p-10 text-center text-sm text-slate-600">
-                  엑셀(@betteroffice/xlsx-react) WASM 편집기를 불러오는 중...
-                </div>
-              }
-            >
-              <SpreadsheetPanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                canEdit={openedDoc.canEdit}
-                onUpdated={(updated) => {
-                  updateTab(openedDoc.doc.id, (t) => ({ ...t, doc: updated }));
-                  void refreshData();
-                  void refreshDocuments(activeNav, searchQuery);
-                }}
-                onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc && openedDoc.doc.doc_type === "PDF" && (
-            <Suspense
-              fallback={
-                <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center text-sm text-slate-600">
-                  PDF 뷰어를 불러오는 중...
-                </div>
-              }
-            >
-              <PdfPreviewPanel
-                key={openedDoc.doc.id}
-                document={openedDoc.doc}
-                onClose={() => handleCloseTab(openedDoc.doc.id)}
-              />
-            </Suspense>
-          )}
-
-          {openedDoc &&
-            !openedDoc.useOnlyOffice &&
-            ["HTML", "MD", "TXT"].includes(openedDoc.doc.doc_type) && (
-              <Suspense
-                fallback={
-                  <div className="bg-white rounded-2xl border border-indigo-200 p-10 text-center text-sm text-slate-600">
-                    HTML / Markdown 시각적 편집기를 불러오는 중...
-                  </div>
-                }
-              >
-                <HtmlMarkdownEditorPanel
-                  key={openedDoc.doc.id}
-                  document={openedDoc.doc}
-                  content={openedDoc.content}
-                  canEdit={openedDoc.canEdit}
-                  saveMessage={saveMessage}
-                  onChange={(nextContent) =>
-                    updateTab(openedDoc.doc.id, (t) => ({ ...t, content: nextContent }))
-                  }
-                  onSave={handleSaveDoc}
-                  onSubmitApproval={() => setApprovalDocTarget(openedDoc.doc)}
-                  onClose={() => handleCloseTab(openedDoc.doc.id)}
-                />
-              </Suspense>
-            )}
-
-          {openedDoc &&
-            !openedDoc.useOnlyOffice &&
-            !["HWP", "HWPX", "DOCX", "PPTX", "XLSX", "PDF", "HTML", "MD", "TXT"].includes(
-              openedDoc.doc.doc_type
-            ) && (
-            <section className="bg-white rounded-2xl border-2 border-indigo-200 p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold">{openedDoc.doc.title}</h2>
-                  <p className="text-xs text-slate-500">
-                    {openedDoc.doc.doc_type} · v{openedDoc.doc.version} · SHA-256:{" "}
-                    {openedDoc.doc.content_sha256.slice(0, 12)}…
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {saveMessage && <span className="text-xs text-indigo-700 font-medium">{saveMessage}</span>}
-                  <button
-                    onClick={() => handleCloseTab(openedDoc.doc.id)}
-                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-              <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
-                이 형식(<strong>{openedDoc.doc.doc_type}</strong>)의 브라우저 내장 편집기는 추후 확장 어댑터로
-                연결됩니다. 현재는 다운로드 및 버전 메타데이터 관리를 지원합니다.
-              </div>
-            </section>
-          )}
+          {/* 열려있는 문서 편집/미리보기 패널 (팝업 차단 시 폴백) */}
+          {renderActiveEditorPanel()}
         </main>
       </div>
 

@@ -115,8 +115,75 @@ interface StandaloneState {
   }>;
 }
 
-// 바이너리 파일(HWPX/DOCX/XLSX/PPTX/PDF)은 세션 메모리에 보관
+// 바이너리 파일(HWPX/DOCX/XLSX/PPTX/PDF)은 IndexedDB에 영속 저장하여 새 브라우저 탭 간 공유
 const binaryStore = new Map<number, Uint8Array>();
+const IDB_NAME = "church_workspace_binaries_v1";
+const IDB_STORE = "files";
+
+function openBinaryDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function setBinary(docId: number, bytes: Uint8Array): Promise<void> {
+  const copy = new Uint8Array(bytes);
+  binaryStore.set(docId, copy);
+  const db = await openBinaryDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(copy, docId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function getBinary(docId: number): Promise<Uint8Array | null> {
+  const cached = binaryStore.get(docId);
+  if (cached) return cached;
+  const db = await openBinaryDb();
+  if (!db) return null;
+  return new Promise<Uint8Array | null>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(docId);
+      req.onsuccess = () => {
+        const res = req.result;
+        if (res instanceof Uint8Array) {
+          binaryStore.set(docId, res);
+          resolve(res);
+        } else if (res instanceof ArrayBuffer) {
+          const u8 = new Uint8Array(res);
+          binaryStore.set(docId, u8);
+          resolve(u8);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
 
 function createInitialState(): StandaloneState {
   const nowIso = new Date().toISOString();
@@ -742,7 +809,7 @@ export const standaloneApi = {
       visibility: payload.visibility || "PRIVATE",
       content: text,
     });
-    binaryStore.set(created.document.id, bytes);
+    await setBinary(created.document.id, bytes);
     return created;
   },
 
@@ -761,7 +828,7 @@ export const standaloneApi = {
   async getDocumentBytes(id: number) {
     const state = loadState();
     const doc = state.documents.find((d) => d.id === id);
-    const bytes = binaryStore.get(id);
+    const bytes = await getBinary(id);
     if (bytes) {
       const copy = new Uint8Array(bytes.byteLength);
       copy.set(bytes);
@@ -776,7 +843,7 @@ export const standaloneApi = {
     const state = loadState();
     const doc = state.documents.find((d) => d.id === id);
     if (!doc) throw new Error("문서를 찾을 수 없습니다.");
-    binaryStore.set(id, new Uint8Array(bytes));
+    await setBinary(id, bytes);
     doc.version += 1;
     doc.file_size = bytes.byteLength;
     doc.remote_etag = `etag-${id}-v${doc.version}`;
@@ -925,7 +992,7 @@ export const standaloneApi = {
       content: boundOutput.textContent ?? JSON.stringify(payload.data_json, null, 2),
     });
     if (boundOutput.bytes) {
-      binaryStore.set(createdDoc.document.id, boundOutput.bytes);
+      await setBinary(createdDoc.document.id, boundOutput.bytes);
     }
     const nowIso = new Date().toISOString();
     const sub: DocumentSubmissionItem = {
