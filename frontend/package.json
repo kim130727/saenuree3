@@ -5,13 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test tests/office.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@betteroffice/docx-i18n": "0.6.1",
     "@betteroffice/docx-react": "0.6.1",
     "@betteroffice/fonts": "0.5.0",
+    "@betteroffice/pptx-i18n": "0.6.1",
     "@betteroffice/pptx-react": "0.6.1",
+    "@betteroffice/xlsx-i18n": "0.6.1",
     "@betteroffice/xlsx-react": "0.6.1",
     "@rhwp/core": "^0.9.2",
     "@rhwp/editor": "^0.9.2",

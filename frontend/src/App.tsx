@@ -484,8 +484,7 @@ export function App() {
     );
   }
 
-  const renderActiveEditorPanel = (fullScreen = false) => {
-    if (!openedDoc) return null;
+  const renderEditorPanel = (openedDoc: typeof openTabs[number], fullScreen = false) => {
     const handleEditorClose = () => {
       if (standaloneEditorDocId) {
         window.close();
@@ -873,7 +872,7 @@ export function App() {
               </div>
             </div>
           ) : openedDoc ? (
-            renderActiveEditorPanel(true)
+            renderEditorPanel(openedDoc, true)
           ) : (
             <div className="flex-1 flex items-center justify-center p-6 bg-slate-50">
               <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-600">
@@ -1701,7 +1700,18 @@ export function App() {
           </header>
 
           <div className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
-            {renderActiveEditorPanel(true)}
+            {openTabs.map(tab => {
+              const active = tab.doc.id === activeTabId;
+              // Keep the WASM session and its unsaved edits alive until this tab closes.
+              const keepAlive = !tab.useOnlyOffice && ["DOCX", "XLSX", "PPTX"].includes(tab.doc.doc_type);
+              if (!active && !keepAlive) return null;
+              return (
+                <div key={tab.doc.id} hidden={!active}
+                  className={active ? "flex flex-col flex-1 min-h-0 w-full" : "hidden"}>
+                  {renderEditorPanel(tab, true)}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

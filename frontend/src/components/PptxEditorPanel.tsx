@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOfficeFile } from "./useOfficeFile";
+import ko from "@betteroffice/pptx-i18n/ko";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PptxEditor, type PptxAsyncEditorApi } from "@betteroffice/pptx-react";
 import { resolveMetricCompatFace } from "@betteroffice/fonts";
 import { Loader2 } from "lucide-react";
-import { workspaceApi } from "../api/client";
+import { isStandaloneMode, workspaceApi } from "../api/client";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
@@ -40,14 +42,12 @@ export default function PptxEditorPanel({
   onClose,
 }: PptxEditorPanelProps) {
   const editorApiRef = useRef<PptxAsyncEditorApi | null>(null);
-  const cmdAdapterRef = useRef<ChurchOfficeCommandAdapter | null>(null);
-  const latestDocRef = useRef(doc);
-  latestDocRef.current = doc;
+  const [commands, setCommands] = useState<ChurchOfficeCommandAdapter | null>(null);
 
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("BetterOffice PPTX WASM 엔진을 준비하는 중...");
+  const { message, setMessage, failed, setFailed, saving, savedVersion, write, reportError } =
+    useOfficeFile(doc, "PPTX", canEdit, async () => editorApiRef.current?.save(), onUpdated);
   const [onlyOfficeReady, setOnlyOfficeReady] = useState(false);
 
   const bundledFonts = useMemo(() => {
@@ -59,8 +59,14 @@ export default function PptxEditorPanel({
   }, []);
 
   useEffect(() => {
+    if (savedVersion.current === doc.version) return;
+    savedVersion.current = null;
     let cancelled = false;
     const loadPptx = async () => {
+      setFailed(false);
+      setFileBytes(null);
+      setCommands(null);
+      editorApiRef.current = null;
       setLoading(true);
       setMessage("PPTX 프레젠테이션을 불러오는 중...");
       try {
@@ -87,11 +93,11 @@ export default function PptxEditorPanel({
 
         if (!cancelled) {
           setFileBytes(bytes);
-          setMessage(`BetterOffice PPTX 준비 완료 (v${doc.version})`);
+          setMessage("편집기를 초기화하는 중...");
         }
       } catch (err) {
         if (!cancelled) {
-          setMessage(err instanceof Error ? err.message : "PPTX 파일을 불러오지 못했습니다.");
+          reportError(err);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -101,44 +107,7 @@ export default function PptxEditorPanel({
     return () => {
       cancelled = true;
     };
-  }, [doc.id, doc.title, doc.version]);
-
-  const persistBytes = useCallback(
-    async (bytes: Uint8Array) => {
-      const current = latestDocRef.current;
-      setSaving(true);
-      setMessage("PPTX 저장 중...");
-      try {
-        const res = await workspaceApi.saveDocumentBytes(current.id, bytes, {
-          expectedEtag: current.remote_etag,
-          note: "BetterOffice PPTX 저장",
-        });
-        latestDocRef.current = res.document;
-        onUpdated(res.document);
-        setMessage(`저장 완료 (v${res.document.version})`);
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : "PPTX 저장 실패");
-      } finally {
-        setSaving(false);
-      }
-    },
-    [onUpdated]
-  );
-
-  const handleHostSave = async () => {
-    const api = editorApiRef.current;
-    if (!api) return;
-    setSaving(true);
-    try {
-      const bytes = await api.save();
-      if (bytes) {
-        await persistBytes(bytes);
-      }
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "PPTX 내보내기 실패");
-      setSaving(false);
-    }
-  };
+  }, [doc.id, doc.version]);
 
   return (
     <section
@@ -156,12 +125,13 @@ export default function PptxEditorPanel({
         engineLabel="BetterOffice PPTX WASM (0.6.1)"
         canEdit={canEdit}
         saving={saving}
-        loading={loading}
-        statusTone={loading || saving ? "working" : "ok"}
+        loading={loading || !commands}
+        statusTone={failed ? "error" : loading || saving || !commands ? "working" : "ok"}
         statusMessage={message}
-        commandAdapter={cmdAdapterRef.current}
-        downloadUrl={`/api/v1/documents/${doc.id}/download/`}
-        onSave={() => void handleHostSave()}
+        commandAdapter={commands}
+        onDownload={() => void write("original")}
+        onCopy={() => void write("copy")}
+        onSave={() => void write("save")}
         onSubmitApproval={onSubmitApproval}
         onSwitchOnlyOffice={onlyOfficeReady ? onSwitchOnlyOffice : undefined}
         onCreateNew={onCreateNew}
@@ -173,8 +143,8 @@ export default function PptxEditorPanel({
 
       {loading || !fileBytes ? (
         <div className="flex-1 min-h-0 p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          BetterOffice PPTX WASM 엔진을 불러오는 중...
+          {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+          {message}
         </div>
       ) : (
         <div className="flex-1 min-h-0 w-full overflow-hidden">
@@ -184,26 +154,27 @@ export default function PptxEditorPanel({
             file={fileBytes}
             fonts={bundledFonts}
             fileName={`${doc.title}.pptx`}
+            i18n={ko}
             readOnly={!canEdit}
             downloadOnSave={false}
             onReady={(api) => {
               editorApiRef.current = api;
-              cmdAdapterRef.current = createBetterOfficeCommandAdapter(
+              setMessage("편집기 준비 완료");
+              setCommands(createBetterOfficeCommandAdapter(
                 "betteroffice-pptx",
-                (api as unknown as { commands?: Record<string, unknown> }).commands || null
-              );
+                api.commands
+              ));
             }}
-            onSave={(bytes) => {
-              void persistBytes(bytes);
-            }}
+            onSave={(bytes) => void write("save", bytes)}
             onError={(err) => {
-              setMessage(`편집기 오류: ${err.message}`);
+              reportError(err);
             }}
           />
         </div>
       )}
 
       <OfficeStatusBar
+        storageLabel={isStandaloneMode() ? "로컬 저장소" : "워크스페이스"}
         engineLabel="BetterOffice PPTX WASM (Apache-2.0)"
         version={doc.version}
         canEdit={canEdit}

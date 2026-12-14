@@ -26,8 +26,8 @@ export interface CommandAdapterCapabilities {
 
 export interface ChurchOfficeCommandAdapter {
   execute(commandId: string, args?: unknown): Promise<boolean>;
-  canExecute(commandId: string): boolean;
-  getCommandState(commandId: string): CommandState;
+  canExecute(commandId: string, args?: unknown): boolean;
+  getCommandState(commandId: string, args?: unknown): CommandState;
   getSelection(): EditorSelectionSnapshot;
   getCapabilities(): CommandAdapterCapabilities;
   subscribe(listener: () => void): () => void;
@@ -42,30 +42,30 @@ export function createBetterOfficeCommandAdapter(
   engine: "betteroffice-docx" | "betteroffice-xlsx" | "betteroffice-pptx",
   commandStore: {
     execute?: (id: string, payload?: unknown) => Promise<unknown> | unknown;
-    canExecute?: (id: string) => boolean;
+    getState: (id: string, args?: unknown) => { enabled: boolean; active?: boolean | "mixed" };
     subscribe?: (listener: () => void) => () => void;
   } | null
 ): ChurchOfficeCommandAdapter {
   return {
     async execute(commandId: string, args?: unknown): Promise<boolean> {
-      if (!commandStore?.execute) return false;
+      if (!commandStore?.execute || !this.canExecute(commandId, args)) return false;
       try {
-        await commandStore.execute(commandId, args ?? null);
-        return true;
+        const result = await commandStore.execute(commandId, args ?? null);
+        return Boolean(result && typeof result === "object" && "ok" in result && result.ok);
       } catch {
         return false;
       }
     },
-    canExecute(commandId: string): boolean {
-      if (!commandStore?.canExecute) return Boolean(commandStore?.execute);
-      try {
-        return Boolean(commandStore.canExecute(commandId));
-      } catch {
-        return false;
-      }
+    canExecute(commandId: string, args?: unknown): boolean {
+      return this.getCommandState(commandId, args).enabled;
     },
-    getCommandState(commandId: string): CommandState {
-      return { enabled: this.canExecute(commandId) };
+    getCommandState(commandId: string, args?: unknown): CommandState {
+      try {
+        const state = commandStore?.getState(commandId, args ?? null);
+        return { enabled: state?.enabled === true, active: state?.active === true };
+      } catch {
+        return { enabled: false };
+      }
     },
     getSelection(): EditorSelectionSnapshot {
       return {
@@ -80,7 +80,7 @@ export function createBetterOfficeCommandAdapter(
     getCapabilities(): CommandAdapterCapabilities {
       return {
         engine,
-        supportsUndoRedo: true,
+        supportsUndoRedo: Boolean(commandStore?.execute),
         supportsCommandStore: Boolean(commandStore),
         supportsStructuredExport: true,
         supportsContentControlsOrFields: engine === "betteroffice-docx",

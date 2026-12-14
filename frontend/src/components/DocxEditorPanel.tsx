@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useOfficeFile } from "./useOfficeFile";
+import ko from "@betteroffice/docx-i18n/ko";
+import { useEffect, useRef, useState } from "react";
 import { DocxEditor, type DocxEditorRef } from "@betteroffice/docx-react";
 import "@betteroffice/docx-react/styles.css";
 import { Loader2 } from "lucide-react";
-import { workspaceApi } from "../api/client";
+import { isStandaloneMode, workspaceApi } from "../api/client";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
@@ -40,19 +42,23 @@ export default function DocxEditorPanel({
   onClose,
 }: DocxEditorPanelProps) {
   const editorApiRef = useRef<DocxEditorRef | null>(null);
-  const cmdAdapterRef = useRef<ChurchOfficeCommandAdapter | null>(null);
-  const latestDocRef = useRef(doc);
-  latestDocRef.current = doc;
+  const [commands, setCommands] = useState<ChurchOfficeCommandAdapter | null>(null);
 
   const [docBytes, setDocBytes] = useState<Uint8Array | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("BetterOffice DOCX WASM 엔진을 준비하는 중...");
+  const { message, setMessage, failed, setFailed, saving, savedVersion, write, reportError } =
+    useOfficeFile(doc, "DOCX", canEdit, async () => editorApiRef.current?.save(), onUpdated);
   const [onlyOfficeReady, setOnlyOfficeReady] = useState(false);
 
   useEffect(() => {
+    if (savedVersion.current === doc.version) return;
+    savedVersion.current = null;
     let cancelled = false;
     const loadDocx = async () => {
+      setFailed(false);
+      setDocBytes(null);
+      setCommands(null);
+      editorApiRef.current = null;
       setLoading(true);
       setMessage("DOCX 문서를 불러오는 중...");
       try {
@@ -89,11 +95,11 @@ export default function DocxEditorPanel({
 
         if (!cancelled) {
           setDocBytes(bytes);
-          setMessage(`BetterOffice DOCX 준비 완료 (v${doc.version})`);
+          setMessage("편집기를 초기화하는 중...");
         }
       } catch (err) {
         if (!cancelled) {
-          setMessage(err instanceof Error ? err.message : "DOCX 문서를 불러오지 못했습니다.");
+          reportError(err);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -103,45 +109,7 @@ export default function DocxEditorPanel({
     return () => {
       cancelled = true;
     };
-  }, [doc.id, doc.title, doc.version]);
-
-  const persistBuffer = useCallback(
-    async (buf: ArrayBuffer | Uint8Array) => {
-      const current = latestDocRef.current;
-      setSaving(true);
-      setMessage("DOCX 저장 중...");
-      try {
-        const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-        const res = await workspaceApi.saveDocumentBytes(current.id, bytes, {
-          expectedEtag: current.remote_etag,
-          note: "BetterOffice DOCX 저장",
-        });
-        latestDocRef.current = res.document;
-        onUpdated(res.document);
-        setMessage(`저장 완료 (v${res.document.version})`);
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : "DOCX 저장에 실패했습니다.");
-      } finally {
-        setSaving(false);
-      }
-    },
-    [onUpdated]
-  );
-
-  const handleHostSave = async () => {
-    const api = editorApiRef.current;
-    if (!api) return;
-    setSaving(true);
-    try {
-      const exported = await api.save();
-      if (exported) {
-        await persistBuffer(exported);
-      }
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "DOCX 내보내기 실패");
-      setSaving(false);
-    }
-  };
+  }, [doc.id, doc.version]);
 
   return (
     <section
@@ -159,12 +127,13 @@ export default function DocxEditorPanel({
         engineLabel="BetterOffice DOCX WASM (0.6.1)"
         canEdit={canEdit}
         saving={saving}
-        loading={loading}
-        statusTone={loading || saving ? "working" : "ok"}
+        loading={loading || !commands}
+        statusTone={failed ? "error" : loading || saving || !commands ? "working" : "ok"}
         statusMessage={message}
-        commandAdapter={cmdAdapterRef.current}
-        downloadUrl={`/api/v1/documents/${doc.id}/download/`}
-        onSave={() => void handleHostSave()}
+        commandAdapter={commands}
+        onDownload={() => void write("original")}
+        onCopy={() => void write("copy")}
+        onSave={() => void write("save")}
         onSubmitApproval={onSubmitApproval}
         onSwitchOnlyOffice={onlyOfficeReady ? onSwitchOnlyOffice : undefined}
         onCreateNew={onCreateNew}
@@ -176,8 +145,8 @@ export default function DocxEditorPanel({
 
       {loading || !docBytes ? (
         <div className="flex-1 min-h-0 p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          BetterOffice DOCX WASM 엔진을 불러오는 중...
+          {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+          {message}
         </div>
       ) : (
         <div className="flex-1 min-h-0 w-full overflow-hidden">
@@ -186,27 +155,28 @@ export default function DocxEditorPanel({
             style={{ width: "100%", height: "100%" }}
             documentBuffer={docBytes}
             fileName={`${doc.title}.docx`}
+            i18n={ko}
             readOnly={!canEdit}
             mode={canEdit ? "editing" : "viewing"}
             downloadOnSave={false}
             onReady={(api) => {
               editorApiRef.current = api;
-              cmdAdapterRef.current = createBetterOfficeCommandAdapter(
+              setMessage("편집기 준비 완료");
+              setCommands(createBetterOfficeCommandAdapter(
                 "betteroffice-docx",
-                (api as unknown as { commands?: Record<string, unknown> }).commands || null
-              );
+                api.commands
+              ));
             }}
-            onSave={(buf) => {
-              void persistBuffer(buf);
-            }}
+            onSave={(buf) => void write("save", buf)}
             onError={(err) => {
-              setMessage(`편집기 오류: ${err.message}`);
+              reportError(err);
             }}
           />
         </div>
       )}
 
       <OfficeStatusBar
+        storageLabel={isStandaloneMode() ? "로컬 저장소" : "워크스페이스"}
         engineLabel="BetterOffice DOCX WASM (Apache-2.0)"
         version={doc.version}
         canEdit={canEdit}

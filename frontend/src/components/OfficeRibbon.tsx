@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   CheckCircle2,
   Download,
@@ -17,6 +17,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { officeCommands, type CommandGroup, type RibbonAction } from "../adapters/office/ribbonCommands";
 import type { ChurchOfficeCommandAdapter } from "../adapters/office/commandAdapter";
 
 export interface OfficeRibbonProps {
@@ -32,6 +33,8 @@ export interface OfficeRibbonProps {
   statusMessage: string;
   commandAdapter?: ChurchOfficeCommandAdapter | null;
   downloadUrl?: string;
+  onDownload?: () => void;
+  onCopy?: () => void;
   onSave?: () => void;
   onPrint?: () => void;
   onVerify?: () => void;
@@ -46,7 +49,7 @@ export interface OfficeRibbonProps {
   compact?: boolean;
 }
 
-type RibbonTab = "home" | "file" | "review";
+type RibbonTab = "home" | "file" | "review" | CommandGroup;
 
 /**
  * GenOffice 스타일의 공통 리본 메뉴 (AI 사이드바 제외).
@@ -66,6 +69,8 @@ export function OfficeRibbon({
   statusMessage,
   commandAdapter,
   downloadUrl,
+  onDownload,
+  onCopy,
   onSave,
   onPrint,
   onVerify,
@@ -81,14 +86,59 @@ export function OfficeRibbon({
 }: OfficeRibbonProps) {
   const [activeTab, setActiveTab] = useState<RibbonTab>("home");
 
-  const caps = commandAdapter?.getCapabilities();
-  const canUndo = Boolean(canEdit && caps?.supportsUndoRedo && !loading);
-  const canRedo = Boolean(canEdit && caps?.supportsUndoRedo && !loading);
-  const canSave = Boolean(canEdit && onSave && !loading && !saving);
+  const [query, setQuery] = useState("");
+  const [failure, setFailure] = useState("");
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => commandAdapter?.subscribe(refresh), [commandAdapter]);
+
+  const engine = commandAdapter?.getCapabilities().engine;
+  const groups = engine && engine !== "rhwp" ? officeCommands[engine] : null;
+  const tabs: { key: RibbonTab; label: string }[] = [
+    { key: "home", label: "홈" },
+    ...(Object.keys(groups ?? {}) as CommandGroup[]).map(key => ({ key, label: key })),
+    ...(onVerify || onPrint ? [{ key: "review" as const, label: "검토·서식" }] : []),
+    { key: "file", label: "파일·결재" },
+  ];
+  const busy = loading || saving;
+  const canUndo = canEdit && !busy && commandAdapter?.canExecute("undo");
+  const canRedo = canEdit && !busy && commandAdapter?.canExecute("redo");
+  const canSave = Boolean(canEdit && onSave && !busy);
+  const term = groups ? query.trim().toLowerCase() : "";
+  const actions: RibbonAction[] = groups ? term
+    ? (Object.values(groups).flat() as RibbonAction[]).filter(([label, id]) =>
+        label.includes(term) || id.toLowerCase().includes(term))
+    : activeTab in groups ? groups[activeTab as CommandGroup] : [] : [];
+  const run = async (label: string, id: string, args: unknown = null) => {
+    setFailure("");
+    if (!await commandAdapter?.execute(id, args)) setFailure(label + " 명령을 실행할 수 없습니다.");
+  };
+  const selectTab = (tab: RibbonTab) => {
+    setQuery("");
+    setFailure("");
+    setActiveTab(tab);
+  };
 
   const ribbonCommands = (
     <div className="flex flex-wrap items-center gap-1.5">
-      {activeTab === "home" && (
+      {(term || (groups && activeTab in groups)) && (
+        <div className="flex items-center gap-1 overflow-x-auto max-w-[90vw] py-1">
+          {actions.map(([label, id, args, viewOnly]) => {
+            const state = commandAdapter?.getCommandState(id, args);
+            return (
+              <button key={label} type="button"
+                disabled={busy || !state?.enabled || (!canEdit && !viewOnly)}
+                aria-pressed={state?.active}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => void run(label, id, args)}
+                className="shrink-0 text-xs font-medium rounded-md px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                {label}
+              </button>
+            );
+          })}
+          {!actions.length && <span className="text-xs text-slate-500">일치하는 명령이 없습니다.</span>}
+        </div>
+      )}
+      {!term && activeTab === "home" && (
         <>
           <RibbonButton
             icon={<Save className="w-3.5 h-3.5" />}
@@ -104,14 +154,14 @@ export function OfficeRibbon({
             label="실행 취소"
             disabled={!canUndo}
             title={canUndo ? "실행 취소 (Undo)" : "현재 엔진에서 Command Undo 미지원"}
-            onClick={() => void commandAdapter?.undo()}
+            onClick={() => void run("실행 취소", "undo")}
           />
           <RibbonButton
             icon={<Redo2 className="w-3.5 h-3.5" />}
             label="다시 실행"
             disabled={!canRedo}
             title={canRedo ? "다시 실행 (Redo)" : "현재 엔진에서 Command Redo 미지원"}
-            onClick={() => void commandAdapter?.redo()}
+            onClick={() => void run("다시 실행", "redo")}
           />
           {onApplyFields && (
             <>
@@ -128,7 +178,7 @@ export function OfficeRibbon({
         </>
       )}
 
-      {activeTab === "review" && (
+      {!term && activeTab === "review" && (
         <>
           <RibbonButton
             icon={<FileCheck2 className="w-3.5 h-3.5" />}
@@ -144,7 +194,7 @@ export function OfficeRibbon({
             title={onPrint ? "인쇄용 PDF 미리보기" : "현재 엔진에서 미지원"}
             onClick={onPrint}
           />
-          {onSwitchOnlyOffice && (
+          {!groups && onSwitchOnlyOffice && (
             <RibbonButton
               icon={<ExternalLink className="w-3.5 h-3.5" />}
               label="ONLYOFFICE 전환"
@@ -154,8 +204,11 @@ export function OfficeRibbon({
         </>
       )}
 
-      {activeTab === "file" && (
+      {!term && activeTab === "file" && (
         <>
+          {groups && onSwitchOnlyOffice && (
+            <RibbonButton icon={<ExternalLink size={14} />} label="ONLYOFFICE 전환" onClick={onSwitchOnlyOffice} />
+          )}
           {onCreateNew && (
             <RibbonButton
               icon={<FilePlus2 className="w-3.5 h-3.5" />}
@@ -165,7 +218,7 @@ export function OfficeRibbon({
           )}
           <RibbonButton
             icon={<Save className="w-3.5 h-3.5" />}
-            label="로컬 저장"
+            label="저장"
             primary
             disabled={!canSave}
             onClick={onSave}
@@ -177,6 +230,12 @@ export function OfficeRibbon({
               disabled={!canEdit || loading}
               onClick={onRename}
             />
+          )}
+          {onCopy && canEdit && (
+            <RibbonButton icon={<Download size={14} />} label="현재 편집본 다운로드" disabled={busy} onClick={onCopy} />
+          )}
+          {onDownload && (
+            <RibbonButton icon={<Download size={14} />} label="원본 다운로드" disabled={saving} onClick={onDownload} />
           )}
           {downloadUrl && (
             <a
@@ -212,7 +271,14 @@ export function OfficeRibbon({
     </div>
   );
 
-  const statusIndicator = (
+  const search = groups && (
+    <input type="search" aria-label="편집 명령 검색" placeholder="명령 검색" value={query}
+      onChange={event => { setQuery(event.target.value); setFailure(""); }}
+      onKeyDown={event => { if (event.key === "Escape") setQuery(""); }}
+      className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs focus:border-indigo-500" />
+  );
+
+  const statusIndicator = failure && statusTone !== "error" ? <span role="alert" className="text-xs text-rose-700">{failure}</span> : (
     <div className="text-xs text-slate-500 flex items-center gap-1.5 min-w-0">
       {statusTone === "working" ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />
@@ -236,20 +302,15 @@ export function OfficeRibbon({
           </span>
           <span className="text-xs text-slate-500 shrink-0">v{version}</span>
 
-          <div className="hidden sm:inline-flex items-center rounded-md bg-slate-100 p-0.5">
-            {(
-              [
-                { key: "home", label: "홈" },
-                { key: "review", label: "검토·서식" },
-                { key: "file", label: "파일·결재" },
-              ] as const
-            ).map((t) => (
+          <div className="inline-flex flex-wrap items-center rounded-md bg-slate-100 p-0.5">
+            {tabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
-                onClick={() => setActiveTab(t.key)}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => selectTab(t.key)}
                 className={`px-2.5 py-0.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
-                  activeTab === t.key
+                  !term && activeTab === t.key
                     ? "bg-white text-indigo-700 shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
@@ -260,6 +321,7 @@ export function OfficeRibbon({
           </div>
 
           <div className="w-px h-5 bg-slate-200 hidden sm:block" />
+          {search}
           {ribbonCommands}
         </div>
 
@@ -280,19 +342,14 @@ export function OfficeRibbon({
           <h2 className="font-bold text-slate-900 text-sm truncate">{title}</h2>
           <span className="text-xs text-slate-500 shrink-0">v{version}</span>
 
-          <div className="hidden sm:flex items-center gap-1 ml-3">
-            {(
-              [
-                { key: "home", label: "홈" },
-                { key: "review", label: "검토·서식" },
-                { key: "file", label: "파일·결재" },
-              ] as const
-            ).map((t) => (
+          <div className="flex flex-wrap items-center gap-1 ml-3">
+            {tabs.map((t) => (
               <button
                 key={t.key}
-                onClick={() => setActiveTab(t.key)}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => selectTab(t.key)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                  activeTab === t.key
+                  !term && activeTab === t.key
                     ? "border-indigo-600 text-indigo-700 bg-white"
                     : "border-transparent text-slate-600 hover:text-slate-900"
                 }`}
@@ -314,6 +371,7 @@ export function OfficeRibbon({
 
       {/* 리본 명령 그룹 */}
       <div className="px-4 py-2 bg-white flex flex-wrap items-center justify-between gap-3">
+        {search}
         {ribbonCommands}
         {statusIndicator}
       </div>
@@ -374,6 +432,7 @@ function RibbonButton({
       type="button"
       disabled={disabled || !onClick}
       title={title}
+      onMouseDown={event => event.preventDefault()}
       onClick={onClick}
       className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
         primary

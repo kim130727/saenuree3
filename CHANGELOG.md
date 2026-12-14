@@ -5,6 +5,7 @@ All notable changes to Church Workspace will be documented in this file.
 ## [Unreleased]
 
 ### 2026-12-14
+- Church Office의 DOCX·XLSX·PPTX 편집기에 한국어 언어팩, 형식별 리본과 명령 검색, 현재 편집본 다운로드를 추가했다. 저장과 내부 탭 전환 중 편집 세션을 유지하며 개발 서버의 WASM 작업 파일 로딩 오류를 수정했다.
 - Django?? Neon PostgreSQL? `DATABASE_URL`? TLS ??? ????. ?? ?? PostgreSQL ??? SQLite ???? ???? ?? ?? ???? ?? DB?? ????.
 
 ### Added — Phase 0 (2026-12-13)
