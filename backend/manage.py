@@ -5,6 +5,10 @@ import sys
 
 def main() -> None:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")
+    if sys.argv[1:2] == ["test"]:
+        # Never use the deployment database for the local regression suite.
+        os.environ["DATABASE_URL"] = ""
+        os.environ["DB_ENGINE"] = "sqlite3"
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:
