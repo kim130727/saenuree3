@@ -5,6 +5,7 @@ All notable changes to Church Workspace will be documented in this file.
 ## [Unreleased]
 
 ### 2026-12-15
+- 전자결재 진입을 업무 공간에 모았다. 기존 결재 주소에서 공통 로그인 또는 가입 후 원래 문서로 돌아가며 결재 메뉴에도 교회 로고와 색상을 적용한다.
 - Django 운영 환경에서 WhiteNoise로 회원·결재 화면과 관리자 화면의 정적 파일을 제공한다.
 - 새누리3교회 로고와 주보를 홈페이지, 대시보드, 모바일 문서·결재 화면에 반영했다.
 - 브라우저 단독 모드와 예시 홈페이지 자동 발행을 제거하고 Django 회원가입·로그인 및 연결 오류 재시도를 추가했다.

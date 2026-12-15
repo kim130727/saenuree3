@@ -6,10 +6,6 @@
   <div class="card">
     <div class="row" style="justify-content:space-between; align-items:center;">
       <h2 style="margin:0;">{{ title }}</h2>
-      <a class="btn btn-primary" href="{% url 'approvals:doc_create' %}">문서 상신</a>
-    </div>
-
-    <div class="row" style="margin-top:12px; gap:8px; flex-wrap:wrap;">
       {% if csv_export_url and csv_kind %}
         <a class="btn" href="{% url csv_export_url csv_kind %}">CSV 저장</a>
       {% elif title == "내 문서함" %}

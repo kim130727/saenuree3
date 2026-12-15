@@ -116,7 +116,6 @@ export function PublicChurchHome({
             {links.map(({key,label}) => <button key={key} aria-current={tab === key ? "page" : undefined}
               onClick={() => navigate(key)}>{label}</button>)}
           </nav>
-          <a className="text-xs sm:text-sm font-bold text-indigo-700 whitespace-nowrap" href="/approvals/docs/">전자결재</a>
           <button
             onClick={onEnterWorkspaceOrLogin}
             className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"

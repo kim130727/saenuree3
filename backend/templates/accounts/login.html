@@ -1,33 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}로그인 | 전자결재{% endblock %}
+{% block title %}로그인 | 새누리3교회 업무 공간{% endblock %}
 
 {% block content %}
 
-  <!-- ✅ 헤더 아래 전체 폭 배너 -->
-  <div style="
-    width:100vw;
-    margin-left:calc(50% - 50vw);
-    margin-right:calc(50% - 50vw);
-    margin-top:-18px;            /* wrap padding(18px) 위로 당겨 헤더 아래 딱 붙게 */
-    margin-bottom:24px;
-    text-align:center;
-  ">
-    <img
-      src="{% static 'img/auth_top1_removebg.png' %}"
-      alt="전자결재 배너"
-      style="
-        width:100%;
-        max-height:160px;
-        height:auto;
-        display:block;            /* inline-block 말고 block이 안전 */
-        object-fit:contain;
-      "
-    />
-  </div>
-
-  <!-- ✅ 로그인 카드 -->
-  <div class="card" style="max-width:520px; margin: 0 auto;">
+  <div class="card auth-card">
     <h2 style="margin-top:0;">로그인</h2>
 
     <form method="post">

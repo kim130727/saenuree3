@@ -97,6 +97,9 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+church_assets = BASE_DIR.parent / "frontend" / "public"
+if church_assets.is_dir():
+    STATICFILES_DIRS.append(("church", church_assets))
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "media/"

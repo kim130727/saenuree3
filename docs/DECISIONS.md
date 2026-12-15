@@ -98,3 +98,7 @@ PostgreSQL에서 생성한 새 업무 문서는 DatabaseStorageAdapter가 worksp
 ## ADR-015 — Render의 Django 정적 파일 제공 (2026-12-15)
 
 운영 Django가 WhiteNoise와 정적 파일 탐색기를 사용해 회원·결재 화면의 CSS와 JavaScript, 관리자 정적 파일을 제공한다. Worker는 /static/ 요청을 Django로 전달한다. 사용자 첨부파일과 미디어는 정적 파일 탐색 대상에서 제외한다.
+
+## ADR-016 — 업무 공간 인증 화면 통합 (2026-12-15)
+
+Worker와 Vite는 회원 로그인과 가입 주소의 GET 요청에 업무 공간 앱을 제공한다. 기존 Django POST와 결재 권한 확인은 유지한다. 인증 후 같은 사이트의 결재 및 회원 관련 경로만 복귀 대상으로 허용한다. Django 원본 서버에서 직접 접근할 경우 기존 양식을 유지하고 비로그인 상태에서는 결재 메뉴를 숨긴다.

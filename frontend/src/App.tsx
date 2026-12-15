@@ -112,7 +112,24 @@ const NAV_ITEMS: NavItem[] = [
   { key: "dev-studio", label: "Church Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
 
+function workspaceEntry() {
+  const params = new URLSearchParams(location.search);
+  const auth = /^\/accounts\/(login|signup)\/?$/.exec(location.pathname)?.[1];
+  const next = params.get("next") || "";
+  // Only return to local document and member pages after authentication.
+  const destination = auth && /^\/(approvals|accounts\/(profiles?|password))\//.test(next)
+    ? new URL(next, location.origin) : null;
+  const safe = destination?.origin === location.origin &&
+    /^\/(approvals|accounts\/(profiles?|password))\//.test(destination.pathname);
+  return {
+    auth,
+    next: safe ? destination.href : null,
+    section: params.get("workspace"),
+  };
+}
+
 export function App() {
+  const [entry] = useState(workspaceEntry);
   const standaloneEditorDocId = (() => {
     try {
       const raw = new URLSearchParams(window.location.search).get("editorDocId");
@@ -127,11 +144,11 @@ export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">(
-    standaloneEditorDocId || studioRoute() ? "workspace" : "public"
+    standaloneEditorDocId || studioRoute() || entry.auth || entry.section ? "workspace" : "public"
   );
   const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : "home");
+  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : entry.section === "approvals" ? "approvals" : "home");
   useEffect(() => {
     if (activeNav === "dev-studio" && !studioRoute()) {
       window.history.replaceState(null, "", "/dev-studio");
@@ -273,6 +290,11 @@ export function App() {
     return () => window.removeEventListener("focus", onFocus);
   }, [standaloneEditorDocId, me?.authenticated, activeNav, searchQuery]);
 
+  useEffect(() => {
+    if (!entry.auth || !me?.authenticated || !location.pathname.startsWith("/accounts/")) return;
+    location.replace(entry.next || "/?workspace=home");
+  }, [entry, me?.authenticated]);
+
   const handleLogin = async (username: string, password: string) => {
     const res = await workspaceApi.login(username, password);
     setMe(res);
@@ -301,6 +323,7 @@ export function App() {
       window.alert("로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.");
       return;
     }
+    window.history.replaceState(null, "", "/");
     setMe(null);
     setDashboard(null);
     setDocuments([]);
@@ -489,7 +512,12 @@ export function App() {
     }
   };
 
-  if (loadingAuth) {
+  const showPublicHome = () => {
+    history.replaceState(null, "", "/");
+    setViewMode("public");
+  };
+
+  if (loadingAuth || (entry.auth && me?.authenticated && location.pathname.startsWith("/accounts/"))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-lg">
         Church Workspace 불러오는 중...
@@ -515,10 +543,11 @@ export function App() {
   if (!me?.authenticated || !me.user || viewMode === "login") {
     return (
       <LoginView
+        initialMode={entry.auth === "signup" ? "signup" : "login"}
         churchName={me?.church.name || "새누리3교회"}
         onLogin={handleLogin}
         onSignup={handleSignup}
-        onBackToHome={() => setViewMode("public")}
+        onBackToHome={showPublicHome}
       />
     );
   }
@@ -949,7 +978,7 @@ export function App() {
         }`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100">
-          <button aria-label="교회 홈페이지" onClick={() => setViewMode("public")} className="church-wordmark" />
+          <button aria-label="교회 홈페이지" onClick={showPublicHome} className="church-wordmark" />
           <button
             className="lg:hidden p-1.5 text-slate-500"
             onClick={() => setMobileMenuOpen(false)}
@@ -1036,7 +1065,7 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setViewMode("public")}
+              onClick={showPublicHome}
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
               title="공개 교회 홈페이지 및 전자주보 보기"
             >
@@ -1602,7 +1631,7 @@ export function App() {
           {/* 전자주보 / 홈페이지 CMS (v1.1) */}
           {activeNav === "bulletins" && (
             <BulletinCmsWorkspace
-              onOpenPublicHome={() => setViewMode("public")}
+              onOpenPublicHome={showPublicHome}
               onOpenHtmlDesigner={async ({ title, public_html }) => {
                 const res = await workspaceApi.createDocument({
                   title,

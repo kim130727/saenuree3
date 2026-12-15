@@ -23,6 +23,11 @@ export default defineConfig({
         changeOrigin: false,
       },
       "/accounts": {
+        bypass(req) {
+          if (req.method === "GET" && /^\/accounts\/(login|signup)\/?(?:\?|$)/.test(req.url || "")) {
+            return "/index.html";
+          }
+        },
         target,
         changeOrigin: false,
       },

@@ -11,42 +11,29 @@
 </head>
 
 <body>
-  <header>
-    <div class="wrap">
-      <nav>
-        <a href="{% url 'approvals:home' %}"><strong>전자결재</strong></a>
-        <a class="btn" href="{% url 'approvals:doc_list' %}">내 문서함</a>
-        <a class="btn" href="{% url 'approvals:inbox' %}">결재함</a>
-
-        <!-- ✅ received 링크 통일: approvals:received -->
-        <a class="btn" href="{% url 'approvals:received' %}">수신함</a>
-
-        <!-- ✅ 추가: 완료함 / 반려함 -->
-        <a class="btn" href="{% url 'approvals:completed' %}">완료함</a>
-        <a class="btn" href="{% url 'approvals:rejected' %}">반려함</a>
-
-        <a class="btn btn-primary" href="{% url 'approvals:doc_create' %}">문서 상신</a>
-
-        <span class="spacer"></span>
-
-        {% if user.is_authenticated %}
-          <div class="profile-wrap">
-            <span class="muted">
-              안녕하세요, <strong>{{ user.profile.display_name|default:user.username }}</strong>님
-            </span>
-
-            <a href="{% url 'accounts:profile_detail' %}" class="profile-btn" aria-label="내 프로필">
-              <span class="profile-avatar">
-                {{ user.profile.display_name|default:user.username|slice:":1" }}
-              </span>
-            </a>
-          </div>
-        {% else %}
-          <a class="btn" href="{% url 'accounts:login' %}">로그인</a>
-          <a class="btn btn-primary" href="{% url 'accounts:signup' %}">회원가입</a>
-        {% endif %}
-      </nav>
+  <header class="church-header">
+    <div class="wrap church-top">
+      <a href="/" class="wordmark" aria-label="새누리3교회 홈페이지"></a>
+      {% if user.is_authenticated %}
+        <a class="workspace-link" href="/?workspace=home">업무 공간</a>
+        <a href="{% url 'accounts:profile_detail' %}" class="profile-btn" aria-label="내 프로필">
+          <span class="profile-avatar">{{ user.profile.display_name|default:user.username|slice:":1" }}</span>
+        </a>
+      {% endif %}
     </div>
+    {% if user.is_authenticated %}
+      <nav aria-label="전자결재" class="wrap approval-tabs">
+        <a class="section-link" href="/?workspace=approvals">전자결재</a>
+        {% with current=request.resolver_match.url_name %}
+          <a href="{% url 'approvals:doc_list' %}" {% if current == 'doc_list' %}aria-current="page"{% endif %}>내 문서함</a>
+          <a href="{% url 'approvals:inbox' %}" {% if current == 'inbox' %}aria-current="page"{% endif %}>결재함</a>
+          <a href="{% url 'approvals:received' %}" {% if current == 'received' %}aria-current="page"{% endif %}>수신함</a>
+          <a href="{% url 'approvals:completed' %}" {% if current == 'completed' %}aria-current="page"{% endif %}>완료함</a>
+          <a href="{% url 'approvals:rejected' %}" {% if current == 'rejected' %}aria-current="page"{% endif %}>반려함</a>
+          <a class="btn btn-primary" href="{% url 'approvals:doc_create' %}">새 결재 상신</a>
+        {% endwith %}
+      </nav>
+    {% endif %}
   </header>
 
   <main class="wrap">
@@ -61,7 +48,7 @@
     {% block content %}{% endblock %}
 
     <footer class="muted">
-      <div>© 새누리3교회 운영위</div>
+      <div>기독교한국침례회 새누리3교회</div>
     </footer>
   </main>
 

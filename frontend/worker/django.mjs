@@ -6,6 +6,10 @@ const auth = /^\/(api\/v1\/auth|accounts)\/(login|signup)\/?$/;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Django still handles POSTs and enforces permissions on every protected page.
+    if (request.method === "GET" && /^\/accounts\/(login|signup)\/?$/.test(url.pathname)) {
+      return env.ASSETS.fetch(new Request(new URL("/", url), request));
+    }
     if (!serverPath.test(url.pathname)) return env.ASSETS.fetch(request);
     if (request.method === "POST" && auth.test(url.pathname)) {
       const { success } = await env.EA_AUTH.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });

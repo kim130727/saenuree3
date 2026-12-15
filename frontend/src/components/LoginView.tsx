@@ -3,6 +3,7 @@ import { ArrowLeft, Lock, Mail, User } from "lucide-react";
 
 interface LoginViewProps {
   churchName: string;
+  initialMode?: "login" | "signup";
   onLogin: (username: string, password: string) => Promise<void>;
   onSignup: (payload: {
     username: string;
@@ -14,8 +15,8 @@ interface LoginViewProps {
   onBackToHome: () => void;
 }
 
-export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: LoginViewProps) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+export function LoginView({ initialMode = "login", churchName, onLogin, onSignup, onBackToHome }: LoginViewProps) {
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -54,7 +55,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
           className="mb-4 text-xs text-slate-500 hover:text-indigo-600 inline-flex items-center gap-1 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          교회 SNS 첫 화면으로 돌아가기
+          홈페이지로 돌아가기
         </button>
 
         <div className="flex items-center gap-3 mb-5">
@@ -63,7 +64,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
             <h1 className="text-xl font-bold text-slate-900">
               {mode === "login" ? "로그인" : "회원가입"}
             </h1>
-            <p className="text-sm text-slate-500">{churchName} 통합 사역 플랫폼</p>
+            <p className="text-sm text-slate-500">{churchName} 업무 공간</p>
           </div>
         </div>
 
@@ -172,7 +173,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
         <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-sm text-slate-500">
           {mode === "login" ? (
             <>
-              <a className="underline" href="/approvals/docs/">전자결재 문서함</a>
+              <span>처음 이용하시나요?</span>
               <button
                 type="button"
                 onClick={() => {

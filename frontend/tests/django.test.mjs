@@ -31,10 +31,21 @@ test("Django receives session, CSRF and original request body, without redirecti
 
 test("Django failures cannot resolve to SPA content or trial sessions", async t => {
   t.mock.method(globalThis, "fetch", async () => { throw new Error("offline"); });
-  for (const path of ["/api/v1/me/", "/accounts/signup/", "/approvals/docs/", "/api/devstudio/tasks/"]) {
+  for (const path of ["/api/v1/me/", "/accounts/profile/", "/approvals/docs/", "/api/devstudio/tasks/"]) {
     const result = await worker.fetch(new Request(origin + path), env);
     assert.equal(result.status, 502);
     assert.ok((await result.json()).detail);
   }
   assert.equal(await (await worker.fetch(new Request(origin + "/"), env)).text(), "SPA");
+});
+
+test("login and signup open the same workspace app, while form posts stay with Django", async t => {
+  t.mock.method(globalThis, "fetch", async request => new Response(request.method));
+  for (const page of ["login", "signup"]) {
+    const url = origin + "/accounts/" + page + "/?next=/approvals/docs/";
+    const get = await worker.fetch(new Request(url), env);
+    assert.equal(await get.text(), "SPA");
+    const post = await worker.fetch(new Request(url, { method: "POST" }), env);
+    assert.equal(await post.text(), "POST");
+  }
 });
