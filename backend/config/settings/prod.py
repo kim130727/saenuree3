@@ -13,6 +13,9 @@ ALLOWED_HOSTS = [
 ] + [h.strip() for h in os.getenv("EXTRA_ALLOWED_HOSTS", "").split(",") if h.strip()]
 
 DEBUG = False
+# Serve only Django static assets, including admin files, on Render.
+MIDDLEWARE = [*MIDDLEWARE[:1], "whitenoise.middleware.WhiteNoiseMiddleware", *MIDDLEWARE[1:]]
+WHITENOISE_USE_FINDERS = True
 CSRF_TRUSTED_ORIGINS = [*CSRF_TRUSTED_ORIGINS, "https://saenuree3.kim130727.workers.dev"]
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise RuntimeError("Production requires PostgreSQL.")

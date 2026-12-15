@@ -5,6 +5,7 @@ All notable changes to Church Workspace will be documented in this file.
 ## [Unreleased]
 
 ### 2026-12-15
+- Django 운영 환경에서 WhiteNoise로 회원·결재 화면과 관리자 화면의 정적 파일을 제공한다.
 - 새누리3교회 로고와 주보를 홈페이지, 대시보드, 모바일 문서·결재 화면에 반영했다.
 - 브라우저 단독 모드와 예시 홈페이지 자동 발행을 제거하고 Django 회원가입·로그인 및 연결 오류 재시도를 추가했다.
 - Cloudflare Worker에서 Render Django로 요청을 전달하고 신규 업무 문서 원본을 PostgreSQL에 저장한다. 적용 전 workspace 0005 마이그레이션이 필요하다.

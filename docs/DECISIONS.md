@@ -94,3 +94,7 @@
 ADR-013의 로그인 및 요청 처리 방식을 대체한다. Workers는 정적 화면과 Django 요청 전달을 담당한다. 회원가입은 기존 SignupForm, 로그인은 Django 인증과 세션, 결재 권한은 기존 Django 권한 함수에 맡긴다. 브라우저의 체험 계정과 문서는 서버로 복사하지 않으며 통신 실패 시 재시도 화면을 제공한다.
 
 PostgreSQL에서 생성한 새 업무 문서는 DatabaseStorageAdapter가 workspace_workspacefile에 바이너리 원본을 저장한다. 메타데이터와 원본은 같은 트랜잭션에 포함한다. 기존 문서는 storage_provider에 따라 읽고 SQLite 개발 환경에서는 파일시스템을 쓴다. 기존 결재 첨부와 업무 문서는 각각 기존 저장소를 유지한다. DB 용량 및 백업에는 새 문서 원본 크기도 반영해야 한다.
+
+## ADR-015 — Render의 Django 정적 파일 제공 (2026-12-15)
+
+운영 Django가 WhiteNoise와 정적 파일 탐색기를 사용해 회원·결재 화면의 CSS와 JavaScript, 관리자 정적 파일을 제공한다. Worker는 /static/ 요청을 Django로 전달한다. 사용자 첨부파일과 미디어는 정적 파일 탐색 대상에서 제외한다.
