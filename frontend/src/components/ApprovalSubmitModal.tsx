@@ -124,6 +124,7 @@ export function ApprovalSubmitModal({
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
           {pilot ? <span>
             공개 체험용입니다. 가상 정보만 입력하세요. 제목과 기안 내용만 전달하며 원본 파일은 첨부되지 않습니다.
+            <a href="/approvals/new/" className="block font-bold underline my-1">첨부파일·회수·재상신이 가능한 회원 기안 열기 →</a>
             다른 브라우저에서도 전자결재를 열면 참여자가 표시됩니다.
             <button type="button" className="ml-1 underline" onClick={() => void directory()}>참여자 새로고침</button>
           </span> : <span>

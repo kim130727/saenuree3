@@ -74,6 +74,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {"default": database_config(BASE_DIR, os.environ)}
 
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    from django.conf.global_settings import PASSWORD_HASHERS as DEFAULT_HASHERS
+    bcrypt_hasher = "django.contrib.auth.hashers.BCryptSHA256PasswordHasher"
+    PASSWORD_HASHERS = [bcrypt_hasher, *(h for h in DEFAULT_HASHERS if h != bcrypt_hasher)]
+    STORAGES = {
+        "default": {"BACKEND": "config.approval_storage.ApprovalStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

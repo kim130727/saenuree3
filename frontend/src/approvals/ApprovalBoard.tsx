@@ -92,7 +92,8 @@ export function ApprovalBoard({ hash }: { hash: string }) {
   const list = docs?.[folder] ?? [];
   return <section className="space-y-4 text-slate-800">
     <header className="flex flex-wrap gap-2 items-center">
-      <h1 className="text-xl font-bold mr-auto">전자결재</h1>
+      <h1 className="text-xl font-bold mr-auto">전자결재 · 공개 체험</h1>
+      <a className={button} href="/approvals/docs/">회원 전자결재 열기</a>
       <button className={button} aria-label="결재함 새로고침" disabled={loading} onClick={() => void refresh()}><RefreshCw size={17}/></button>
       <a className={primary + " flex items-center gap-2"} href="#approvals-new"><PenLine size={16}/>새 결재 상신</a>
     </header>
