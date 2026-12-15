@@ -676,6 +676,31 @@ class WorkspaceApiTests(TestCase):
             )
             self.assertEqual(bad_cb.status_code, 403)
 
+    def test_social_link_publication_and_editing(self):
+        endpoint = reverse("workspace:api_cms_social_posts")
+
+        def save(url, **extra):
+            return self.client.post(endpoint, {"external_url": url, **extra}, content_type="application/json")
+
+        video = "https://www.youtube.com/watch?v=qYDf1e_2Ky8"
+        profile = "https://www.instagram.com/saenuree3church/"
+        self.client.force_login(self.pastor)
+        for bad_url in ("http://youtu.be/qYDf1e_2Ky8", "https://evil.test\\@www.instagram.com/", profile + "x"*500):
+            self.assertEqual(save(bad_url).status_code, 400)
+        post = save(video).json()["post"]
+        self.assertEqual(post["embed_id"], "qYDf1e_2Ky8")
+        self.assertEqual(save("https://youtu.be/qYDf1e_2Ky8").status_code, 409)
+        self.client.force_login(self.outsider)
+        self.assertEqual(save(profile, id=post["id"]).status_code, 403)
+        self.client.force_login(self.pastor)
+        self.assertEqual(save(profile, id=post["id"]).status_code, 200)
+        self.client.logout()
+        feed = self.client.get(reverse("workspace:api_public_home")).json()["social"]["latest_feed"]
+        self.assertEqual(len(feed), 1)
+        self.assertEqual(feed[0]["external_url"], profile)
+        self.assertEqual(feed[0]["provider"], "instagram")
+        self.assertEqual(feed[0]["embed_id"], "")
+
     def test_v11_bulletin_home_social_whaleon_meeting_and_notifications(self):
         # 1) 비로그인 상태에서 공개 홈페이지 접근 가능 & 내부 회의/문서는 401 차단
         pub_home_init = self.client.get(reverse("workspace:api_public_home"))

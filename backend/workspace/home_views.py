@@ -53,10 +53,12 @@ def _extract_youtube_id(url: str) -> str:
 def _validate_social_url(provider: str, url: str) -> str:
     cleaned = (url or "").strip()
     parsed = urlparse(cleaned)
+    if len(cleaned) > 500 or "\\" in cleaned or any(c.isspace() for c in cleaned):
+        raise ValueError("공식 SNS 주소를 확인해 주세요.")
     if parsed.scheme != "https":
         raise ValueError("SNS 링크는 반드시 HTTPS 주소여야 합니다.")
     allowed = ALLOWED_SOCIAL_HOSTS.get(provider)
-    if not allowed or (parsed.hostname or "").lower() not in allowed:
+    if not allowed or parsed.netloc.lower() not in allowed:
         raise ValueError(f"허용된 공식 {provider} 도메인이 아닙니다.")
     return cleaned
 
@@ -221,30 +223,45 @@ def api_cms_social_posts(request):
     except ValueError as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
 
-    provider = (payload.get("provider") or "youtube").strip().lower()
-    title = (payload.get("title") or "").strip()
-    raw_url = (payload.get("external_url") or "").strip()
-    if not title or not raw_url:
-        return JsonResponse({"detail": "제목과 공식 SNS URL은 필수입니다."}, status=400)
+    raw_url = str(payload.get("external_url") or "").strip()
+    title = str(payload.get("title") or "").strip()
+    provider = str(payload.get("provider") or "").strip().lower()
+    if len(title) > 255:
+        return JsonResponse({"detail": "제목은 255자까지 입력할 수 있습니다."}, status=400)
 
     try:
+        if not provider:
+            host = urlparse(raw_url).netloc.lower()
+            provider = next((key for key in ("youtube", "instagram")
+                             if host in ALLOWED_SOCIAL_HOSTS[key]), "")
+            if not provider:
+                raise ValueError("YouTube 또는 Instagram 공식 주소를 입력해 주세요.")
         valid_url = _validate_social_url(provider, raw_url)
     except ValueError as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
 
     embed_id = _extract_youtube_id(valid_url) if provider == "youtube" else ""
-    post = SocialPostReference.objects.create(
-        church=church,
-        provider=provider,
-        title=title,
-        external_url=valid_url,
-        embed_id=embed_id,
-        published_at=timezone.now(),
-        is_featured=bool(payload.get("is_featured", True)),
-    )
+    posts = SocialPostReference.objects.filter(church=church)
+    editing = "id" in payload
+    if editing:
+        if type(payload["id"]) is not int or not 0 < payload["id"] < 2**63:
+            return JsonResponse({"detail": "잘못된 게시물 번호입니다."}, status=400)
+        post = get_object_or_404(posts, pk=payload["id"])
+        posts = posts.exclude(pk=post.pk)
+    else:
+        post = SocialPostReference(church=church, published_at=timezone.now(),
+                                   is_featured=bool(payload.get("is_featured", True)))
+    matches = posts.filter(provider=provider)
+    if matches.filter(**({"embed_id": embed_id} if embed_id else {"external_url": valid_url})).exists():
+        return JsonResponse({"detail": "이미 등록된 주소입니다."}, status=409)
+    post.provider = provider
+    post.title = title or f"새누리3교회 {post.get_provider_display()}"
+    post.external_url = valid_url
+    post.embed_id = embed_id
+    post.save()
     record_audit(
         actor=request.user,
-        action="SOCIAL_POST_ADD",
+        action="SOCIAL_POST_EDIT" if editing else "SOCIAL_POST_ADD",
         target_type="SocialPostReference",
         target_id=str(post.id),
         request=request,
@@ -260,5 +277,5 @@ def api_cms_social_posts(request):
                 "embed_id": post.embed_id,
             }
         },
-        status=201,
+        status=200 if editing else 201,
     )

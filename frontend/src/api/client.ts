@@ -582,7 +582,7 @@ export const workspaceApi = {
     }>("/api/v1/cms/social/posts/");
   },
 
-  createSocialPost(payload: { provider: string; title: string; external_url: string }) {
+  saveSocialPost(payload: { id?: number; title: string; external_url: string }) {
     return apiRequest("/api/v1/cms/social/posts/", { method: "POST", body: JSON.stringify(payload) });
   },
 

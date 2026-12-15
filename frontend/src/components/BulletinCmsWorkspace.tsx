@@ -14,9 +14,6 @@ export function BulletinCmsWorkspace({
   const [bulletins, setBulletins] = useState<
     Awaited<ReturnType<typeof workspaceApi.listBulletins>>["bulletins"]
   >([]);
-  const [sections, setSections] = useState<
-    Awaited<ReturnType<typeof workspaceApi.listCmsSections>>["sections"]
-  >([]);
   const [socialPosts, setSocialPosts] = useState<
     Awaited<ReturnType<typeof workspaceApi.listSocialPosts>>["posts"]
   >([]);
@@ -33,24 +30,27 @@ export function BulletinCmsWorkspace({
   const [bNews, setBNews] = useState("");
 
   // SNS 등록 폼
-  const [snsProvider, setSnsProvider] = useState("youtube");
+  const [editing, setEditing] = useState<number>();
+  const [saving, setSaving] = useState(false);
+  const [socialManager, setSocialManager] = useState(false);
+  const [socialError, setSocialError] = useState("");
+  const [notice, setNotice] = useState("");
   const [snsTitle, setSnsTitle] = useState("");
   const [snsUrl, setSnsUrl] = useState("");
 
   const loadAll = async () => {
-    const [bRes, sRes, pRes] = await Promise.all([
+    const [bRes, pRes] = await Promise.all([
       workspaceApi.listBulletins(),
-      workspaceApi.listCmsSections(),
       workspaceApi.listSocialPosts(),
     ]);
     setBulletins(bRes.bulletins);
     setCanManage(bRes.can_manage);
-    setSections(sRes.sections);
+    setSocialManager(pRes.can_manage);
     setSocialPosts(pRes.posts);
   };
 
   useEffect(() => {
-    void loadAll();
+    void loadAll().catch(() => setError("주보와 SNS 목록을 불러오지 못했습니다."));
   }, []);
 
   const handleCreateBulletin = async (e: FormEvent) => {
@@ -81,21 +81,28 @@ export function BulletinCmsWorkspace({
     }
   };
 
-  const handleCreateSocial = async (e: FormEvent) => {
+  function selectPost(post?: typeof socialPosts[number]) {
+    setEditing(post?.id);
+    setSnsUrl(post?.external_url ?? "");
+    setSnsTitle(post?.title ?? "");
+    setNotice("");
+    setSocialError("");
+  }
+
+  const saveSocial = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
+    setSaving(true);
+    setNotice("");
+    setSocialError("");
     try {
-      await workspaceApi.createSocialPost({
-        provider: snsProvider,
-        title: snsTitle,
-        external_url: snsUrl,
-      });
-      setSnsTitle("");
-      setSnsUrl("");
-      setMessage("공식 SNS 콘텐츠가 교회 홈페이지에 연결되었습니다.");
-      await loadAll();
+      await workspaceApi.saveSocialPost({ id: editing, title: snsTitle.trim(), external_url: snsUrl.trim() });
+      selectPost();
+      setNotice(editing ? "수정 사항을 저장했습니다." : "홈페이지 교회 소식에 게시했습니다.");
+      await loadAll().catch(() => setSocialError("목록을 새로 불러오지 못했습니다."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "SNS 등록 실패");
+      setSocialError(err instanceof Error ? err.message : "SNS 등록 실패");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -231,48 +238,47 @@ export function BulletinCmsWorkspace({
         </div>
       </section>
 
-      {/* SNS 연동 관리 (YouTube / Instagram 공식 링크) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
         <h2 className="font-bold text-lg flex items-center gap-2">
-          <Share2 className="w-5 h-5 text-indigo-600" />
-          Church Social — YouTube · Instagram 공식 콘텐츠 ({socialPosts.length})
+          <Share2 className="w-5 h-5 text-emerald-800" /> Church Social
         </h2>
-        {canManage && (
-          <form onSubmit={handleCreateSocial} className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <select
-              value={snsProvider}
-              onChange={(e) => setSnsProvider(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            >
-              <option value="youtube">YouTube</option>
-              <option value="instagram">Instagram</option>
-            </select>
-            <input
-              required
-              value={snsTitle}
-              onChange={(e) => setSnsTitle(e.target.value)}
-              placeholder="영상/게시물 제목 *"
-              className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-            <input
-              required
-              type="url"
-              value={snsUrl}
-              onChange={(e) => setSnsUrl(e.target.value)}
-              placeholder="공식 HTTPS URL *"
-              className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer"
-            >
-              홈페이지 게시
-            </button>
+        {socialManager && (
+          <form onSubmit={saveSocial} className="space-y-3">
+            <p className="text-sm text-slate-600">유튜브 영상이나 인스타그램 프로필·게시물 주소를 붙여 넣으세요. 플랫폼은 자동으로 인식합니다.</p>
+            <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 lg:grid-cols-[2fr_1fr_auto] gap-3 items-end">
+              <label className="text-sm font-semibold min-w-0">SNS 주소
+                <input id="social-url" type="url" required maxLength={500} value={snsUrl} onChange={e => setSnsUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=…"
+                  className="block mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              </label>
+              <label className="text-sm font-semibold min-w-0">제목 (선택)
+                <input maxLength={255} value={snsTitle} onChange={e => setSnsTitle(e.target.value)}
+                  placeholder="비우면 자동 생성" className="block mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              </label>
+              <div className="flex gap-2">
+                {editing && <button type="button" onClick={() => selectPost()} className="p-2 text-sm">취소</button>}
+                <button className="flex-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 px-4 py-3 text-white font-semibold text-sm">
+                  {saving ? "저장 중…" : editing ? "수정 저장" : "홈페이지 게시"}
+                </button>
+              </div>
+            </fieldset>
           </form>
         )}
-        <div className="text-xs text-slate-500">
-          현재 공개 CMS 섹션 {sections.length}개 · SNS 콘텐츠 {socialPosts.length}개가 홈페이지에 연결되어 있습니다.
-        </div>
+        {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
+        {socialError && <p role="alert" className="text-sm text-rose-700">{socialError}</p>}
+        <ul className="divide-y divide-slate-100">
+          {socialPosts.map(post => (
+            <li key={post.id} className="flex items-center gap-3 py-3 text-sm">
+              <a href={post.external_url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 hover:underline">
+                <strong className="block truncate">{post.title}</strong>
+                <span className="block truncate text-slate-500">{post.external_url}</span>
+              </a>
+              {socialManager && ["youtube", "instagram"].includes(post.provider) &&
+                <button disabled={saving} onClick={() => { selectPost(post); document.getElementById("social-url")?.focus(); }}
+                  className="rounded-lg border border-slate-200 px-4 py-3 font-semibold text-emerald-800">수정</button>}
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );
