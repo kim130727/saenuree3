@@ -1,6 +1,25 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Code2, Globe, Newspaper, Plus, Share2 } from "lucide-react";
+import { CheckCircle2, Code2, Globe, Instagram, Newspaper, Plus, Share2, Trash2, Youtube } from "lucide-react";
 import { workspaceApi } from "../api/client";
+
+function detectSocialBadge(url: string): { label: string; tone: string } | null {
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(host)) {
+      if (parsed.pathname.startsWith("/shorts/")) return { label: "YouTube Shorts", tone: "bg-rose-50 text-rose-700" };
+      if (parsed.pathname.startsWith("/live/")) return { label: "YouTube 라이브", tone: "bg-rose-50 text-rose-700" };
+      return { label: "YouTube", tone: "bg-rose-50 text-rose-700" };
+    }
+    if (["instagram.com", "www.instagram.com", "m.instagram.com"].includes(host)) {
+      if (/^\/reels?\//.test(parsed.pathname)) return { label: "Instagram 릴스", tone: "bg-pink-50 text-pink-700" };
+      return { label: "Instagram", tone: "bg-pink-50 text-pink-700" };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 interface BulletinCmsWorkspaceProps {
   onOpenPublicHome: () => void;
@@ -14,6 +33,7 @@ export function BulletinCmsWorkspace({
   const [bulletins, setBulletins] = useState<
     Awaited<ReturnType<typeof workspaceApi.listBulletins>>["bulletins"]
   >([]);
+  const [sectionsCount, setSectionsCount] = useState(0);
   const [socialPosts, setSocialPosts] = useState<
     Awaited<ReturnType<typeof workspaceApi.listSocialPosts>>["posts"]
   >([]);
@@ -39,12 +59,14 @@ export function BulletinCmsWorkspace({
   const [snsUrl, setSnsUrl] = useState("");
 
   const loadAll = async () => {
-    const [bRes, pRes] = await Promise.all([
+    const [bRes, sRes, pRes] = await Promise.all([
       workspaceApi.listBulletins(),
+      workspaceApi.listCmsSections(),
       workspaceApi.listSocialPosts(),
     ]);
     setBulletins(bRes.bulletins);
     setCanManage(bRes.can_manage);
+    setSectionsCount(sRes.sections.filter((s) => s.is_published).length);
     setSocialManager(pRes.can_manage);
     setSocialPosts(pRes.posts);
   };
@@ -105,6 +127,24 @@ export function BulletinCmsWorkspace({
       setSaving(false);
     }
   };
+
+  const deleteSocial = async (post: typeof socialPosts[number]) => {
+    setSaving(true);
+    setNotice("");
+    setSocialError("");
+    try {
+      await workspaceApi.deleteSocialPost(post.id);
+      if (editing === post.id) selectPost();
+      setNotice(`'${post.title}' 콘텐츠를 삭제했습니다.`);
+      await loadAll().catch(() => setSocialError("목록을 새로 불러오지 못했습니다."));
+    } catch (err) {
+      setSocialError(err instanceof Error ? err.message : "SNS 삭제 실패");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const detectedBadge = detectSocialBadge(snsUrl);
 
   return (
     <div className="space-y-6">
@@ -239,45 +279,132 @@ export function BulletinCmsWorkspace({
       </section>
 
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
-        <h2 className="font-bold text-lg flex items-center gap-2">
-          <Share2 className="w-5 h-5 text-emerald-800" /> Church Social
-        </h2>
-        {socialManager && (
-          <form onSubmit={saveSocial} className="space-y-3">
-            <p className="text-sm text-slate-600">유튜브 영상이나 인스타그램 프로필·게시물 주소를 붙여 넣으세요. 플랫폼은 자동으로 인식합니다.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-lg flex items-center gap-2">
+              <Share2 className="w-5 h-5 text-emerald-800" />
+              Church Social — YouTube · Instagram 공식 콘텐츠 ({socialPosts.length})
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              현재 공개 CMS 섹션 {sectionsCount}개 · SNS 콘텐츠 {socialPosts.length}개가 홈페이지에 연결되어 있습니다.
+            </p>
+          </div>
+          {detectedBadge && (
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${detectedBadge.tone}`}>
+              인식됨: {detectedBadge.label}
+            </span>
+          )}
+        </div>
+
+        {socialManager ? (
+          <form onSubmit={saveSocial} className="space-y-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <p className="text-sm text-slate-700">
+              YouTube 영상·쇼츠·라이브 주소 또는 Instagram 릴스(`/reel/...`)·게시물 주소를 붙여 넣으면 홈페이지에 바로 반영됩니다.
+            </p>
             <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 lg:grid-cols-[2fr_1fr_auto] gap-3 items-end">
-              <label className="text-sm font-semibold min-w-0">SNS 주소
-                <input id="social-url" type="url" required maxLength={500} value={snsUrl} onChange={e => setSnsUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=…"
-                  className="block mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              <label className="text-sm font-semibold min-w-0">
+                YouTube / Instagram 릴스 주소
+                <input
+                  id="social-url"
+                  type="url"
+                  required
+                  maxLength={500}
+                  value={snsUrl}
+                  onChange={(e) => setSnsUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=... 또는 https://www.instagram.com/reel/..."
+                  className="block mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal text-sm"
+                />
               </label>
-              <label className="text-sm font-semibold min-w-0">제목 (선택)
-                <input maxLength={255} value={snsTitle} onChange={e => setSnsTitle(e.target.value)}
-                  placeholder="비우면 자동 생성" className="block mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              <label className="text-sm font-semibold min-w-0">
+                제목 (선택)
+                <input
+                  maxLength={255}
+                  value={snsTitle}
+                  onChange={(e) => setSnsTitle(e.target.value)}
+                  placeholder="비우면 자동 생성"
+                  className="block mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal text-sm"
+                />
               </label>
               <div className="flex gap-2">
-                {editing && <button type="button" onClick={() => selectPost()} className="p-2 text-sm">취소</button>}
-                <button className="flex-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 px-4 py-3 text-white font-semibold text-sm">
+                {editing && (
+                  <button
+                    type="button"
+                    onClick={() => selectPost()}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-medium text-slate-700 cursor-pointer"
+                  >
+                    취소
+                  </button>
+                )}
+                <button className="flex-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 px-4 py-3 text-white font-semibold text-sm cursor-pointer">
                   {saving ? "저장 중…" : editing ? "수정 저장" : "홈페이지 게시"}
                 </button>
               </div>
             </fieldset>
           </form>
+        ) : (
+          <p className="text-xs text-slate-500 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+            YouTube·Instagram 릴스 등록 및 수정은 관리자·목회자·사역자·위원장 권한 계정에서 사용할 수 있습니다.
+          </p>
         )}
+
         {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
         {socialError && <p role="alert" className="text-sm text-rose-700">{socialError}</p>}
+
         <ul className="divide-y divide-slate-100">
-          {socialPosts.map(post => (
-            <li key={post.id} className="flex items-center gap-3 py-3 text-sm">
-              <a href={post.external_url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 hover:underline">
-                <strong className="block truncate">{post.title}</strong>
-                <span className="block truncate text-slate-500">{post.external_url}</span>
-              </a>
-              {socialManager && ["youtube", "instagram"].includes(post.provider) &&
-                <button disabled={saving} onClick={() => { selectPost(post); document.getElementById("social-url")?.focus(); }}
-                  className="rounded-lg border border-slate-200 px-4 py-3 font-semibold text-emerald-800">수정</button>}
-            </li>
-          ))}
+          {socialPosts.map((post) => {
+            const isReel = post.provider === "instagram" && post.embed_id?.startsWith("reel/");
+            return (
+              <li key={post.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3 text-sm">
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-md shrink-0 ${
+                    post.provider === "youtube"
+                      ? "bg-rose-50 text-rose-700"
+                      : "bg-pink-50 text-pink-700"
+                  }`}
+                >
+                  {post.provider === "youtube" ? (
+                    <Youtube className="w-3.5 h-3.5" />
+                  ) : (
+                    <Instagram className="w-3.5 h-3.5" />
+                  )}
+                  {isReel ? "Instagram 릴스" : post.provider === "youtube" ? "YouTube" : "Instagram"}
+                </span>
+                <a
+                  href={post.external_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 flex-1 hover:underline"
+                >
+                  <strong className="block truncate">{post.title}</strong>
+                  <span className="block truncate text-slate-500 text-xs">{post.external_url}</span>
+                </a>
+                {socialManager && ["youtube", "instagram"].includes(post.provider) && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        selectPost(post);
+                        document.getElementById("social-url")?.focus();
+                      }}
+                      className="rounded-lg border border-slate-200 hover:bg-slate-50 px-3 py-2 font-semibold text-emerald-800 text-xs cursor-pointer"
+                    >
+                      수정
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void deleteSocial(post)}
+                      className="rounded-lg border border-rose-200 hover:bg-rose-50 px-3 py-2 font-semibold text-rose-700 text-xs inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      삭제
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

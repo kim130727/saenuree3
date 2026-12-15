@@ -586,6 +586,12 @@ export const workspaceApi = {
     return apiRequest("/api/v1/cms/social/posts/", { method: "POST", body: JSON.stringify(payload) });
   },
 
+  deleteSocialPost(id: number) {
+    return apiRequest<{ ok: boolean; deleted_id: number }>(`/api/v1/cms/social/posts/${id}/`, {
+      method: "DELETE",
+    });
+  },
+
   meetingCapabilities() {
     return apiRequest<{
       capabilities: {

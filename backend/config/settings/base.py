@@ -1,8 +1,10 @@
 # config/base.py
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
+from config.b2_storage import b2_config
 from config.database import database_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -24,7 +26,13 @@ _extra_origins = [
 ]
 CSRF_TRUSTED_ORIGINS: list[str] = _extra_origins
 
-# 저장소 기본 모드: 로컬 우선 (Google Drive는 추후 GOOGLE_DRIVE_ENABLED=true로 활성화)
+# 저장소 설정: Backblaze B2 환경변수가 설정되어 있으면 클라우드 저장소 자동 활성화
+# (단, manage.py test 실행 시에는 외부 네트워크 호출 방지를 위해 기본 비활성화)
+_RUNNING_TESTS = "test" in sys.argv
+B2_CONFIG = b2_config(BASE_DIR, os.environ)
+B2_STORAGE_ENABLED = (B2_CONFIG is not None) and (not _RUNNING_TESTS)
+
+# Google Drive는 추후 GOOGLE_DRIVE_ENABLED=true로 활성화
 GOOGLE_DRIVE_ENABLED = os.getenv("GOOGLE_DRIVE_ENABLED", "false").lower() == "true"
 
 INSTALLED_APPS = [
@@ -74,14 +82,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {"default": database_config(BASE_DIR, os.environ)}
 
+STORAGES = {
+    "default": {"BACKEND": "config.approval_storage.ApprovalStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
 if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
     from django.conf.global_settings import PASSWORD_HASHERS as DEFAULT_HASHERS
     bcrypt_hasher = "django.contrib.auth.hashers.BCryptSHA256PasswordHasher"
     PASSWORD_HASHERS = [bcrypt_hasher, *(h for h in DEFAULT_HASHERS if h != bcrypt_hasher)]
-    STORAGES = {
-        "default": {"BACKEND": "config.approval_storage.ApprovalStorage"},
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

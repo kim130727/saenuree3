@@ -36,9 +36,11 @@ from .permissions import (
     get_user_roles,
     is_workspace_admin,
 )
+from config.b2_storage import get_active_b2_config
 from .services import (
     DOC_TYPE_EXTENSION_MAP,
     create_office_document,
+    get_default_storage_provider,
     get_or_create_default_church,
     read_office_document_bytes,
     record_audit,
@@ -274,7 +276,9 @@ def api_dashboard(request):
                 "google_drive_oauth_configured": GoogleDriveAdapter.is_oauth_configured(),
                 "google_drive_status": drive_conn.status if drive_conn else "DISCONNECTED",
                 "google_drive_email": drive_conn.account_email if drive_conn else "",
-                "default_provider": "local",
+                "b2_configured": get_active_b2_config() is not None,
+                "b2_bucket": get_active_b2_config().bucket if get_active_b2_config() else "",
+                "default_provider": get_default_storage_provider(),
             },
         }
     )

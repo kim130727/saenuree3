@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.db import connection, transaction
 from django.utils import timezone
 
+from config.b2_storage import is_b2_enabled
+
 from .models import (
     AuditLog,
     Church,
@@ -67,6 +69,14 @@ def get_or_create_default_church() -> Church:
     return church
 
 
+def get_default_storage_provider() -> str:
+    if is_b2_enabled():
+        return "b2"
+    if connection.vendor == "postgresql":
+        return "database"
+    return StorageConnection.Provider.LOCAL
+
+
 @transaction.atomic
 def create_office_document(
     *,
@@ -88,7 +98,7 @@ def create_office_document(
     ext, mime_type = DOC_TYPE_EXTENSION_MAP.get(doc_type, (".txt", "application/octet-stream"))
     filename = title if title.lower().endswith(ext) else f"{title}{ext}"
 
-    provider = "database" if connection.vendor == "postgresql" else StorageConnection.Provider.LOCAL
+    provider = get_default_storage_provider()
     folder_id = storage_folder.external_folder_id if storage_folder else f"user_{user.id}"
     adapter = get_storage_adapter(provider)
     meta = adapter.create(

@@ -119,6 +119,11 @@ urlpatterns = [
     path("cms/sections/", home_views.api_cms_sections, name="api_cms_sections"),
     path("cms/social/posts/", home_views.api_cms_social_posts, name="api_cms_social_posts"),
     path(
+        "cms/social/posts/<int:post_id>/",
+        home_views.api_cms_social_post_delete,
+        name="api_cms_social_post_delete",
+    ),
+    path(
         "meetings/capabilities/",
         meeting_views.api_meeting_capabilities,
         name="api_meeting_capabilities",

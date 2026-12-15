@@ -701,6 +701,25 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(feed[0]["provider"], "instagram")
         self.assertEqual(feed[0]["embed_id"], "")
 
+        # Instagram 릴스 등록 + 중복 방지 + 삭제 검증
+        self.client.force_login(self.pastor)
+        reel_url = "https://www.instagram.com/reel/C8xYzAb1234/?igsh=abc"
+        reel_res = save(reel_url)
+        self.assertEqual(reel_res.status_code, 201)
+        reel_post = reel_res.json()["post"]
+        self.assertEqual(reel_post["provider"], "instagram")
+        self.assertEqual(reel_post["embed_id"], "reel/C8xYzAb1234")
+        self.assertIn("릴스", reel_post["title"])
+        # 동일 릴스 다른 URL 형식(/reels/) 중복 차단
+        self.assertEqual(save("https://instagram.com/reels/C8xYzAb1234/").status_code, 409)
+        # 삭제 권한 및 삭제 동작 검증
+        del_url = reverse("workspace:api_cms_social_post_delete", kwargs={"post_id": reel_post["id"]})
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.delete(del_url).status_code, 403)
+        self.client.force_login(self.pastor)
+        self.assertEqual(self.client.delete(del_url).status_code, 200)
+        self.assertEqual(self.client.delete(del_url).status_code, 404)
+
     def test_v11_bulletin_home_social_whaleon_meeting_and_notifications(self):
         # 1) 비로그인 상태에서 공개 홈페이지 접근 가능 & 내부 회의/문서는 401 차단
         pub_home_init = self.client.get(reverse("workspace:api_public_home"))
@@ -860,3 +879,122 @@ class DatabaseStorageTests(TestCase):
         self.assertEqual(store.get_version(file.file_id), saved.etag)
         self.assertEqual(store.download(file.file_id), b"two")
         self.assertTrue(store.delete(file.file_id))
+
+
+class _InMemoryS3Client:
+    """Minimal S3 mock for offline Backblaze B2 unit tests."""
+
+    def __init__(self):
+        self.objects = {}
+
+    def _not_found(self):
+        exc = Exception("NoSuchKey")
+        exc.response = {"Error": {"Code": "NoSuchKey"}, "ResponseMetadata": {"HTTPStatusCode": 404}}
+        return exc
+
+    def put_object(self, *, Bucket, Key, Body, ContentType="application/octet-stream", Metadata=None):
+        data = Body if isinstance(Body, bytes) else Body.read()
+        self.objects[(Bucket, Key)] = {
+            "Body": data,
+            "ContentType": ContentType,
+            "Metadata": dict(Metadata or {}),
+            "ETag": f'"{len(data)}"',
+        }
+
+    def head_object(self, *, Bucket, Key):
+        obj = self.objects.get((Bucket, Key))
+        if obj is None:
+            raise self._not_found()
+        return {
+            "ContentLength": len(obj["Body"]),
+            "ContentType": obj["ContentType"],
+            "Metadata": obj["Metadata"],
+            "ETag": obj["ETag"],
+        }
+
+    def get_object(self, *, Bucket, Key):
+        import io
+
+        obj = self.objects.get((Bucket, Key))
+        if obj is None:
+            raise self._not_found()
+        return {
+            "Body": io.BytesIO(obj["Body"]),
+            "ContentType": obj["ContentType"],
+            "Metadata": obj["Metadata"],
+            "ETag": obj["ETag"],
+        }
+
+    def list_objects_v2(self, *, Bucket, Prefix="", ContinuationToken=None):
+        contents = [
+            {"Key": key, "Size": len(obj["Body"]), "ETag": obj["ETag"]}
+            for (b, key), obj in sorted(self.objects.items())
+            if b == Bucket and key.startswith(Prefix)
+        ]
+        return {"Contents": contents, "IsTruncated": False}
+
+    def copy_object(self, *, Bucket, CopySource, Key):
+        src = self.objects[(CopySource["Bucket"], CopySource["Key"])]
+        self.objects[(Bucket, Key)] = dict(src)
+
+    def delete_object(self, *, Bucket, Key):
+        self.objects.pop((Bucket, Key), None)
+
+
+class BackblazeB2StorageTests(TestCase):
+    def test_b2_adapter_round_trip_and_conflict(self):
+        from config.b2_storage import B2Config
+        from .storage import BackblazeB2StorageAdapter
+
+        cfg = B2Config(
+            endpoint_url="https://s3.us-west-004.backblazeb2.com",
+            region="us-west-004",
+            bucket="test-bucket",
+            key_id="kid",
+            application_key="secret",
+        )
+        self.assertNotIn("secret", repr(cfg))
+        client = _InMemoryS3Client()
+        store = BackblazeB2StorageAdapter(config=cfg, client=client)
+
+        created = store.create(name="주보.hwpx", content=b"hello-b2", folder_id="user_1")
+        self.assertEqual(store.download(created.file_id), b"hello-b2")
+        self.assertEqual(len(store.list("user_1")), 1)
+        updated = store.update(file_id=created.file_id, content=b"updated-b2", expected_etag=created.etag)
+        with self.assertRaises(StorageConflictError):
+            store.update(file_id=created.file_id, content=b"stale", expected_etag=created.etag)
+        moved = store.move(file_id=created.file_id, target_folder_id="archive")
+        self.assertTrue(moved.file_id.startswith("archive/"))
+        self.assertEqual(store.get_version(moved.file_id), updated.etag)
+        self.assertEqual(store.download(moved.file_id), b"updated-b2")
+        self.assertTrue(store.delete(moved.file_id))
+        self.assertFalse(store.delete(moved.file_id))
+
+    def test_approval_storage_uses_b2_when_enabled(self):
+        from unittest.mock import patch
+        from django.core.files.base import ContentFile
+        from django.test import override_settings
+        from config.approval_storage import ApprovalStorage
+        from config.b2_storage import B2Config
+
+        cfg = B2Config(
+            endpoint_url="https://s3.us-west-004.backblazeb2.com",
+            region="us-west-004",
+            bucket="test-bucket",
+            key_id="kid",
+            application_key="secret",
+        )
+        fake_client = _InMemoryS3Client()
+        storage = ApprovalStorage()
+        with (
+            override_settings(B2_STORAGE_ENABLED=True, B2_CONFIG=cfg),
+            patch("config.approval_storage.get_b2_client", return_value=fake_client),
+        ):
+            saved_name = storage.save("attachments/2026/12/receipt.pdf", ContentFile(b"%PDF-1.7 test"))
+            self.assertEqual(saved_name, "attachments/2026/12/receipt.pdf")
+            self.assertTrue(storage.exists(saved_name))
+            self.assertEqual(storage.size(saved_name), len(b"%PDF-1.7 test"))
+            with storage.open(saved_name, "rb") as fh:
+                self.assertEqual(fh.read(), b"%PDF-1.7 test")
+            storage.delete(saved_name)
+            self.assertFalse(storage.exists(saved_name))

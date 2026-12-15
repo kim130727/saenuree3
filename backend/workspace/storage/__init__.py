@@ -1,3 +1,4 @@
+from .b2 import BackblazeB2StorageAdapter
 from .base import (
     StorageAdapter,
     StorageConflictError,
@@ -19,6 +20,7 @@ __all__ = [
     "StorageFileMetadata",
     "StorageNotConfiguredError",
     "StorageNotFoundError",
+    "BackblazeB2StorageAdapter",
     "LocalStorageAdapter",
     "GoogleDriveAdapter",
     "get_storage_adapter",

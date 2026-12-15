@@ -16,7 +16,7 @@ from .services import get_or_create_default_church, record_audit
 
 ALLOWED_SOCIAL_HOSTS = {
     "youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"},
-    "instagram": {"instagram.com", "www.instagram.com"},
+    "instagram": {"instagram.com", "www.instagram.com", "m.instagram.com"},
     "facebook": {"facebook.com", "www.facebook.com", "fb.com"},
     "threads": {"threads.net", "www.threads.net"},
     "naver_blog": {"blog.naver.com", "m.blog.naver.com"},
@@ -24,13 +24,14 @@ ALLOWED_SOCIAL_HOSTS = {
 }
 
 _YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_IG_SHORTCODE_RE = re.compile(r"^[A-Za-z0-9_-]{5,40}$")
 
 
 def _can_manage_cms(user) -> bool:
     if is_workspace_admin(user):
         return True
     roles = set(get_user_roles(user))
-    return bool(roles & {"SYSTEM_ADMIN", "CHURCH_ADMIN", "PASTOR", "MINISTER"})
+    return bool(roles & {"SYSTEM_ADMIN", "CHURCH_ADMIN", "PASTOR", "MINISTER", "CHAIR"})
 
 
 def _extract_youtube_id(url: str) -> str:
@@ -40,13 +41,26 @@ def _extract_youtube_id(url: str) -> str:
         cand = parsed.path.strip("/").split("/")[0]
         return cand if _YT_ID_RE.match(cand) else ""
     if "youtube.com" in host:
-        if parsed.path.startswith("/shorts/") or parsed.path.startswith("/embed/"):
+        if parsed.path.startswith(("/shorts/", "/embed/", "/live/")):
             parts = parsed.path.strip("/").split("/")
             cand = parts[1] if len(parts) > 1 else ""
             return cand if _YT_ID_RE.match(cand) else ""
         q = parse_qs(parsed.query)
         cand = (q.get("v") or [""])[0]
         return cand if _YT_ID_RE.match(cand) else ""
+    return ""
+
+
+def _extract_instagram_embed_id(url: str) -> str:
+    parsed = urlparse(url)
+    parts = [p for p in parsed.path.strip("/").split("/") if p]
+    # /reel/<id>, /reels/<id>, /p/<id> 또는 /<username>/reel/<id>, /<username>/p/<id>
+    for idx, seg in enumerate(parts):
+        if seg in {"reel", "reels", "p"} and idx + 1 < len(parts):
+            kind = "reel" if seg in {"reel", "reels"} else "p"
+            shortcode = parts[idx + 1]
+            if _IG_SHORTCODE_RE.match(shortcode):
+                return f"{kind}/{shortcode}"
     return ""
 
 
@@ -88,13 +102,19 @@ def api_public_home(request):
     accounts = SocialAccount.objects.filter(church=church, is_active=True)
 
     def _pack_social(p: SocialPostReference) -> dict:
+        embed_id = p.embed_id
+        if not embed_id:
+            if p.provider == SocialAccount.Provider.YOUTUBE:
+                embed_id = _extract_youtube_id(p.external_url)
+            elif p.provider == SocialAccount.Provider.INSTAGRAM:
+                embed_id = _extract_instagram_embed_id(p.external_url)
         return {
             "id": p.id,
             "provider": p.provider,
             "provider_label": p.get_provider_display(),
             "title": p.title,
             "external_url": p.external_url,
-            "embed_id": p.embed_id,
+            "embed_id": embed_id,
             "thumbnail_url": p.thumbnail_url,
             "published_at": (p.published_at or p.created_at).isoformat(),
         }
@@ -240,7 +260,12 @@ def api_cms_social_posts(request):
     except ValueError as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
 
-    embed_id = _extract_youtube_id(valid_url) if provider == "youtube" else ""
+    if provider == "youtube":
+        embed_id = _extract_youtube_id(valid_url)
+    elif provider == "instagram":
+        embed_id = _extract_instagram_embed_id(valid_url)
+    else:
+        embed_id = ""
     posts = SocialPostReference.objects.filter(church=church)
     editing = "id" in payload
     if editing:
@@ -255,7 +280,12 @@ def api_cms_social_posts(request):
     if matches.filter(**({"embed_id": embed_id} if embed_id else {"external_url": valid_url})).exists():
         return JsonResponse({"detail": "이미 등록된 주소입니다."}, status=409)
     post.provider = provider
-    post.title = title or f"새누리3교회 {post.get_provider_display()}"
+    default_title = (
+        "새누리3교회 Instagram 릴스"
+        if provider == "instagram" and embed_id.startswith("reel/")
+        else f"새누리3교회 {post.get_provider_display()}"
+    )
+    post.title = title or default_title
     post.external_url = valid_url
     post.embed_id = embed_id
     post.save()
@@ -279,3 +309,23 @@ def api_cms_social_posts(request):
         },
         status=200 if editing else 201,
     )
+
+
+@require_http_methods(["DELETE"])
+@api_login_required
+def api_cms_social_post_delete(request, post_id: int):
+    if not _can_manage_cms(request.user):
+        return JsonResponse({"detail": "SNS 콘텐츠 관리 권한이 없습니다."}, status=403)
+    church = get_or_create_default_church()
+    post = get_object_or_404(SocialPostReference, church=church, pk=post_id)
+    provider = post.provider
+    post.delete()
+    record_audit(
+        actor=request.user,
+        action="SOCIAL_POST_DELETE",
+        target_type="SocialPostReference",
+        target_id=str(post_id),
+        request=request,
+        metadata={"provider": provider},
+    )
+    return JsonResponse({"ok": True, "deleted_id": post_id})

@@ -18,6 +18,25 @@ import {
 } from "lucide-react";
 import { workspaceApi } from "../api/client";
 
+function resolveInstagramEmbedPath(embedId: string, externalUrl: string): string {
+  if (embedId && /^(reel|p)\/[A-Za-z0-9_-]+$/.test(embedId)) {
+    return embedId;
+  }
+  try {
+    const parsed = new URL(externalUrl);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      if (["reel", "reels", "p"].includes(parts[i]) && /^[A-Za-z0-9_-]{5,40}$/.test(parts[i + 1])) {
+        const kind = parts[i] === "p" ? "p" : "reel";
+        return `${kind}/${parts[i + 1]}`;
+      }
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 interface PublicChurchHomeProps {
   isAuthenticated: boolean;
   onEnterWorkspaceOrLogin: () => void;
@@ -187,8 +206,13 @@ export function PublicChurchHome({
                 </p>
               </section>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {feedItems.map((post) => (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                {feedItems.map((post) => {
+                  const igEmbedPath =
+                    post.provider === "instagram"
+                      ? resolveInstagramEmbedPath(post.embed_id, post.external_url)
+                      : "";
+                  return (
                   <article
                     key={post.id}
                     className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs"
@@ -202,14 +226,30 @@ export function PublicChurchHome({
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
                       />
+                    ) : igEmbedPath ? (
+                      <iframe
+                        title={post.title}
+                        loading="lazy"
+                        src={`https://www.instagram.com/${igEmbedPath}/embed/`}
+                        className="w-full h-[480px] border-0 bg-slate-50"
+                        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
                     ) : (
-                      <div className="px-5 pt-5 pb-2 flex items-center gap-2 text-pink-600 text-xs font-bold">
-                        {post.provider === "instagram" ? (
-                          <Instagram className="w-4 h-4" />
-                        ) : (
-                          <Youtube className="w-4 h-4 text-rose-600" />
-                        )}
-                        {post.provider_label} 공식 게시물
+                      <div className="px-5 py-8 bg-gradient-to-br from-pink-50 via-white to-amber-50 flex flex-col items-center justify-center gap-2 text-center border-b border-slate-100">
+                        <div className="w-11 h-11 rounded-full bg-white shadow-xs border border-pink-100 flex items-center justify-center text-pink-600">
+                          {post.provider === "instagram" ? (
+                            <Instagram className="w-5 h-5" />
+                          ) : (
+                            <Youtube className="w-5 h-5 text-rose-600" />
+                          )}
+                        </div>
+                        <div className="text-xs font-bold text-pink-700">
+                          {post.provider_label} 공식 채널
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          릴스 주소(`/reel/...`)를 등록하면 이 영역에 릴스 영상이 바로 표시됩니다.
+                        </p>
                       </div>
                     )}
 
@@ -219,7 +259,7 @@ export function PublicChurchHome({
                           {post.title}
                         </h2>
                         <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                          {post.provider_label}
+                          {igEmbedPath.startsWith("reel/") ? "Instagram 릴스" : post.provider_label}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
@@ -235,7 +275,8 @@ export function PublicChurchHome({
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
