@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "accounts",
     "approvals",
     "workspace",
+    "devstudio",
 ]
 
 MIDDLEWARE = [

@@ -8,6 +8,7 @@ import {
   Cloud,
   CloudOff,
   Download,
+  Code2,
   ExternalLink,
   FileCode2,
   FileSpreadsheet,
@@ -44,6 +45,9 @@ import { PublicChurchHome } from "./components/PublicChurchHome";
 import { TemplatesWorkspace } from "./components/TemplatesWorkspace";
 import { WorshipStudioWorkspace } from "./components/WorshipStudioWorkspace";
 
+const DevStudio = lazy(() => import("./devstudio/DevStudio"));
+const studioRoute = () => /^\/dev-studio(\/admin)?\/?$/.test(window.location.pathname);
+
 const HwpEditorPanel = lazy(() => import("./components/HwpEditorPanel"));
 const SpreadsheetPanel = lazy(() => import("./components/SpreadsheetPanel"));
 const PdfPreviewPanel = lazy(() => import("./components/PdfPreviewPanel"));
@@ -76,7 +80,8 @@ type NavKey =
   | "data"
   | "calendar"
   | "members"
-  | "settings";
+  | "settings"
+  | "dev-studio";
 
 interface NavItem {
   key: NavKey;
@@ -103,6 +108,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: "calendar", label: "일정", icon: <Calendar className="w-5 h-5" />, phaseBadge: "P8" },
   { key: "members", label: "회원 및 조직", icon: <Users className="w-5 h-5" /> },
   { key: "settings", label: "설정 (로컬 저장소)", icon: <Settings className="w-5 h-5" /> },
+  { key: "dev-studio", label: "Church Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
 
 export function App() {
@@ -120,11 +126,18 @@ export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">(
-    standaloneEditorDocId ? "workspace" : "public"
+    standaloneEditorDocId || studioRoute() ? "workspace" : "public"
   );
   const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [activeNav, setActiveNav] = useState<NavKey>("home");
+  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : "home");
+  useEffect(() => {
+    if (activeNav === "dev-studio" && !studioRoute()) {
+      window.history.replaceState(null, "", "/dev-studio");
+    } else if (activeNav !== "dev-studio" && studioRoute()) {
+      window.history.replaceState(null, "", "/");
+    }
+  }, [activeNav]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -1590,6 +1603,12 @@ export function App() {
 
           {/* Church Data (Phase 7 — 사역 데이터 통계 및 연간 보고서) */}
           {activeNav === "data" && <ChurchDataWorkspace churchName={me.church.name} />}
+
+          {activeNav === "dev-studio" && (
+            <Suspense fallback={<p>Church Dev Studio 불러오는 중…</p>}>
+              <DevStudio />
+            </Suspense>
+          )}
 
           {/* 예정 모듈 안내 */}
           {activeNav === "calendar" && (
