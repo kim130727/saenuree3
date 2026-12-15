@@ -4,6 +4,10 @@ All notable changes to Church Workspace will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-15
+- 설정 아래에 Church Dev Studio를 추가했다. 교회 관리자는 업무를 등록하고 성도는 개인 AI 도구 선택, 예약, 명세 내보내기, PR 주소 제출을 할 수 있다. Django의 devstudio 초기 마이그레이션이 필요하다.
+- 로그인 성공 후 GET 전용 회원 조회 뷰를 POST로 호출해 405 응답이 발생하던 문제를 수정했다.
+
 ### 2026-12-14
 - Church Office의 DOCX·XLSX·PPTX 편집기에 한국어 언어팩, 형식별 리본과 명령 검색, 현재 편집본 다운로드를 추가했다. 저장과 내부 탭 전환 중 편집 세션을 유지하며 개발 서버의 WASM 작업 파일 로딩 오류를 수정했다.
 - Django?? Neon PostgreSQL? `DATABASE_URL`? TLS ??? ????. ?? ?? PostgreSQL ??? SQLite ???? ???? ?? ?? ???? ?? DB?? ????.

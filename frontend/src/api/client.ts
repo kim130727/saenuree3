@@ -31,7 +31,7 @@ function getCookie(name: string): string {
   return match ? decodeURIComponent(match[2]) : "";
 }
 
-async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || "GET").toUpperCase();
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> | undefined),

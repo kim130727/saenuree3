@@ -128,6 +128,10 @@ def _accessible_documents_qs(user):
 @ensure_csrf_cookie
 @require_GET
 def api_me(request):
+    return _session_response(request)
+
+
+def _session_response(request):
     csrf_token = get_token(request)
     church = get_or_create_default_church()
     if not request.user.is_authenticated:
@@ -179,7 +183,7 @@ def api_login(request):
 
     login(request, user)
     record_audit(actor=user, action="AUTH_LOGIN", target_type="User", target_id=str(user.id), request=request)
-    return api_me(request)
+    return _session_response(request)
 
 
 @require_http_methods(["POST"])
