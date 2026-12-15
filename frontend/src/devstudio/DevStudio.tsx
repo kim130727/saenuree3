@@ -3,7 +3,7 @@ import { Code2, RefreshCw } from "lucide-react";
 import { apiRequest, isStandaloneMode } from "../api/client";
 import { providers, promptFor, type Provider, type Task } from "./task";
 
-interface Board { admin: boolean; tasks: Task[] }
+interface Board { pilot?: boolean; participant?: string; admin: boolean; tasks: Task[] }
 const card = "rounded-2xl border border-slate-200 bg-white p-5 space-y-4";
 const button = "rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-50 disabled:opacity-50";
 const primary = "rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50";
@@ -84,17 +84,33 @@ function MyRun({ task, act }: { task: Task; act: (path: string, data?: object) =
   );
 }
 
-export default function DevStudio() {
+export default function DevStudio({ userId }: { userId: number }) {
   const [board, setBoard] = useState<Board>();
   const [manage, setManage] = useState(location.pathname.replace(/\/$/, "") === "/dev-studio/admin");
   const [editing, setEditing] = useState<Task | "new">();
   const [provider, setProvider] = useState<Provider>("Codex");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const standalone = isStandaloneMode();
+  const pilot = isStandaloneMode() && location.hostname === "saenuree3.kim130727.workers.dev";
+  const standalone = isStandaloneMode() && !pilot;
+  const [clientId] = useState(() => {
+    if (!pilot) return "";
+    const key = "studio-pilot-" + userId;
+    const existing = localStorage.getItem(key);
+    if (existing) return existing;
+    const id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+    return id;
+  });
+
+  function request<T>(path: string, options: RequestInit = {}) {
+    return apiRequest<T>(root + path, {
+      ...options, headers: clientId ? { "X-Studio-Client": clientId } : {},
+    });
+  }
 
   async function refresh() {
-    const next = await apiRequest<Board>(root + "tasks/");
+    const next = await request<Board>("tasks/");
     setBoard(next);
     if (!next.admin && location.pathname.startsWith("/dev-studio/admin")) switchMode(false);
   }
@@ -109,16 +125,17 @@ export default function DevStudio() {
     if (standalone) return;
     const load = () => refresh().catch(() => setError("목록을 불러오지 못했습니다. 로그인 및 서버 연결을 확인하세요."));
     void load();
+    if (pilot) return;
     const timer = window.setInterval(load, 30000);
     return () => clearInterval(timer);
-  }, [standalone]);
+  }, [standalone, pilot]);
 
   async function act(path = "", data: object = {}, method = "POST") {
     setBusy(true);
     setError("");
     try {
       if (path) {
-        await apiRequest(root + path, { method, body: JSON.stringify(data) });
+        await request(path, { method, body: JSON.stringify(data) });
         setEditing(undefined);
       }
       await refresh();
@@ -141,6 +158,11 @@ export default function DevStudio() {
         </div>
         {board?.admin && <button className={button} onClick={() => switchMode(!manage)}>{admin ? "성도 화면" : "업무 관리"}</button>}
       </header>
+      {pilot && <aside className="rounded-xl bg-amber-50 p-4 leading-6 text-amber-950">
+        <strong>공개 체험 {board?.participant} · 이 브라우저에서만 내 예약을 관리할 수 있습니다.</strong>
+        <p>모두가 업무를 볼 수 있습니다. 가상 데이터만 입력하고 다른 사람이 작성한 프롬프트는 실행 전에 검토하세요.
+          업무 관리에서 직접 등록하고, 새로고침 버튼으로 다른 참여자의 변경 사항을 확인하세요.</p>
+      </aside>}
       {standalone ? <p className={card}>공동 업무를 예약하려면 Django 서버에 연결한 뒤 교회 계정으로 로그인하세요. 단독 모드에서는 예약할 수 없습니다.</p> :
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         {!admin && <div className={card}>
@@ -161,7 +183,7 @@ export default function DevStudio() {
           task={editing === "new" ? undefined : editing} close={() => setEditing(undefined)}
           save={data => editing === "new" ? act("tasks/", data) : act(`tasks/${editing.id}/`, data, "PUT")} />}
         {!board && !error && <p>업무를 불러오는 중…</p>}
-        {board && !tasks.length && !editing && <p className={card}>{admin ? "첫 업무를 등록해 참여를 시작하세요." : "공개된 업무가 없습니다. 관리자가 업무를 등록하면 여기에 표시됩니다."}</p>}
+        {board && !tasks.length && !editing && <p className={card}>{admin ? "첫 업무를 등록해 참여를 시작하세요." : "공개된 업무가 없습니다. 업무를 등록하면 여기에 표시됩니다."}</p>}
         {list.map(task => <article key={task.id} className={card + " break-words"}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-indigo-50 px-2 py-1 font-medium text-indigo-800">{labels[task.status]}</span>
@@ -176,7 +198,11 @@ export default function DevStudio() {
             <p className="whitespace-pre-wrap">{task.acceptance}</p>
             <p className="mt-2">필수 검사 · {task.check_id}</p>
           </details>
-          {task.status === "OPEN" && (admin ? <div className="flex gap-2">
+          {admin && task.owned && task.status === "SUBMITTED" &&
+            <button className={button} onClick={() => {
+              if (confirm("제출된 체험 업무를 목록에서 숨길까요?")) act(`tasks/${task.id}/`, { revision: task.revision }, "DELETE");
+            }}>목록에서 숨기기</button>}
+          {task.status === "OPEN" && (!admin || task.owned !== false) && (admin ? <div className="flex gap-2">
             <button className={button} disabled={!!editing} onClick={() => setEditing(task)}>수정</button>
             <button className={button} disabled={!!editing} onClick={() => {
               if (confirm("이 업무를 목록에서 삭제할까요?")) act(`tasks/${task.id}/`, { revision: task.revision }, "DELETE");

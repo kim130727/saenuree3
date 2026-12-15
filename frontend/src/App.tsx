@@ -1606,7 +1606,7 @@ export function App() {
 
           {activeNav === "dev-studio" && (
             <Suspense fallback={<p>Church Dev Studio 불러오는 중…</p>}>
-              <DevStudio />
+              <DevStudio userId={me.user.id} />
             </Suspense>
           )}
 

@@ -1,11 +1,27 @@
 {
   "name": "saenuree3",
+  "keep_vars": true,
   "compatibility_date": "2026-12-01",
   "build": {
     "command": "npm --prefix frontend install && npm --prefix frontend run build"
   },
   "assets": {
     "directory": "./frontend/dist",
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/devstudio/*"
+    ]
+  },
+  "main": "./frontend/worker/index.mjs",
+  "ratelimits": [
+    {
+      "name": "STUDIO_LIMIT",
+      "namespace_id": "7313",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ]
 }
