@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .models import (
@@ -88,7 +88,7 @@ def create_office_document(
     ext, mime_type = DOC_TYPE_EXTENSION_MAP.get(doc_type, (".txt", "application/octet-stream"))
     filename = title if title.lower().endswith(ext) else f"{title}{ext}"
 
-    provider = StorageConnection.Provider.LOCAL
+    provider = "database" if connection.vendor == "postgresql" else StorageConnection.Provider.LOCAL
     folder_id = storage_folder.external_folder_id if storage_folder else f"user_{user.id}"
     adapter = get_storage_adapter(provider)
     meta = adapter.create(

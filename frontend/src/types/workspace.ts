@@ -182,7 +182,6 @@ export interface DocumentSubmissionItem {
   participant_count: number | null;
   office_document_id: number | null;
   approval_document_id: number | null;
-  pilot_approval?: boolean;
   field_bindings: Record<string, string>;
   schema_json?: TemplateSchemaJson;
   created_at: string;

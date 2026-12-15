@@ -1,4 +1,4 @@
-const CACHE_NAME = "church-workspace-shell-v1";
+const CACHE_NAME = "church-workspace-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,6 +24,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/approvals/") ||
     url.pathname.startsWith("/accounts/") ||
+    url.pathname.startsWith("/media/") ||
     url.pathname.startsWith("/admin/")
   ) {
     return;

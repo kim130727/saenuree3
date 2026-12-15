@@ -1,9 +1,12 @@
+from .database import DatabaseStorageAdapter
 from .base import StorageAdapter, StorageError
 from .google_drive import GoogleDriveAdapter
 from .local import LocalStorageAdapter
 
 
 def get_storage_adapter(provider: str, *, access_token: str | None = None) -> StorageAdapter:
+    if provider == DatabaseStorageAdapter.provider_name:
+        return DatabaseStorageAdapter()
     if provider == LocalStorageAdapter.provider_name:
         return LocalStorageAdapter()
     if provider == GoogleDriveAdapter.provider_name:

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PptxEditor, type PptxAsyncEditorApi } from "@betteroffice/pptx-react";
 import { resolveMetricCompatFace } from "@betteroffice/fonts";
 import { Loader2 } from "lucide-react";
-import { isStandaloneMode, workspaceApi } from "../api/client";
+import { workspaceApi } from "../api/client";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
@@ -174,7 +174,7 @@ export default function PptxEditorPanel({
       )}
 
       <OfficeStatusBar
-        storageLabel={isStandaloneMode() ? "로컬 저장소" : "워크스페이스"}
+        storageLabel={"워크스페이스"}
         engineLabel="BetterOffice PPTX WASM (Apache-2.0)"
         version={doc.version}
         canEdit={canEdit}

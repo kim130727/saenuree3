@@ -4,6 +4,7 @@ import json
 from functools import wraps
 
 from django.contrib.auth import authenticate, login, logout
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
@@ -11,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 
+from accounts.forms import SignupForm
 from approvals.selectors import (
     completed_docs,
     inbox_pending,
@@ -166,6 +168,28 @@ def _session_response(request):
             },
         }
     )
+
+
+@require_http_methods(["POST"])
+def api_signup(request):
+    if request.user.is_authenticated:
+        return JsonResponse({"detail": "로그아웃 후 가입해 주세요."}, status=403)
+    try:
+        payload = _parse_json_body(request)
+    except ValueError as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+    if not isinstance(payload, dict) or not all(isinstance(v, str) for v in payload.values()):
+        return JsonResponse({"detail": "가입 정보를 확인해 주세요."}, status=400)
+    form = SignupForm(payload)
+    if not form.is_valid():
+        message = " ".join(str(error) for errors in form.errors.values() for error in errors)
+        return JsonResponse({"detail": message}, status=400)
+    try:
+        with transaction.atomic():
+            form.save()
+    except IntegrityError:
+        return JsonResponse({"detail": "가입 정보를 다시 확인해 주세요."}, status=409)
+    return JsonResponse({"ok": True}, status=201)
 
 
 @require_http_methods(["POST"])

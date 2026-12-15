@@ -5,6 +5,7 @@ from .base import *
 SECRET_KEY = os.getenv("SECRET_KEY", SECRET_KEY)
 
 ALLOWED_HOSTS = [
+    "saenuree3.onrender.com",
     "saenuree3.duckdns.org",
     "54.116.98.10",
     "localhost",
@@ -12,9 +13,13 @@ ALLOWED_HOSTS = [
 ] + [h.strip() for h in os.getenv("EXTRA_ALLOWED_HOSTS", "").split(",") if h.strip()]
 
 DEBUG = False
+CSRF_TRUSTED_ORIGINS = [*CSRF_TRUSTED_ORIGINS, "https://saenuree3.kim130727.workers.dev"]
+if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+    raise RuntimeError("Production requires PostgreSQL.")
 
+
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
 if os.getenv("CROSS_SITE_COOKIES", "false").lower() == "true":
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "None"
     CSRF_COOKIE_SAMESITE = "None"

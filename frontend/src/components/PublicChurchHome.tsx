@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hosted } from "../eapproval/api";
+import { ConnectionError } from "./ConnectionError";
 import DOMPurify from "dompurify";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -44,51 +44,23 @@ export function PublicChurchHome({
   const [copiedMsg, setCopiedMsg] = useState("");
   const [tab, setTab] = useState<"sns" | "bulletin" | "about" | "archive">("sns");
   const [snsFilter, setSnsFilter] = useState<"all" | "youtube" | "instagram">("all");
-  const [apiNotice, setApiNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     void Promise.all([workspaceApi.publicHome(), workspaceApi.publicBulletinArchive()])
       .then(([home, arch]) => {
+        if (!active) return;
         setHomeData(home);
         setArchive(arch.bulletins);
         if (home.latest_bulletin) {
           setSelectedBulletin(home.latest_bulletin);
         }
       })
-      .catch(() => {
-        setApiNotice(
-          "최신 소식을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
-        );
-        setHomeData({
-          church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
-          sections: [
-            {
-              id: 1,
-              section_type: "HERO",
-              title: "새누리3교회에 오신 것을 환영합니다",
-              subtitle: "말씀과 기도로 세상을 섬기는 건강한 공동체",
-              body: "매주 주일예배 전자주보, 설교 영상, 사역 소식을 웹과 모바일에서 편리하게 확인하세요.",
-              display_order: 1,
-            },
-            {
-              id: 2,
-              section_type: "WORSHIP_TIMES",
-              title: "예배 시간 안내",
-              subtitle: "함께 모여 하나님을 예배합니다",
-              body: "주일예배: 주일 오전 11:00\n수요예배: 수요일 오후 7:30\n금요기도회: 금요일 오후 8:30",
-              display_order: 2,
-            },
-          ],
-          latest_bulletin: null,
-          social: {
-            accounts: [],
-            latest_feed: [],
-            youtube: [],
-            instagram: [],
-          },
-        });
-      });
-  }, []);
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
   const shareUrl =
     typeof window !== "undefined" && selectedBulletin
@@ -106,6 +78,9 @@ export function PublicChurchHome({
     }
   };
 
+  if (failed) return <div className="min-h-screen grid place-items-center">
+    <ConnectionError retry={() => { setFailed(false); setAttempt(n => n + 1); }} />
+  </div>;
   if (!homeData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600">
@@ -141,7 +116,7 @@ export function PublicChurchHome({
             {links.map(({key,label}) => <button key={key} aria-current={tab === key ? "page" : undefined}
               onClick={() => navigate(key)}>{label}</button>)}
           </nav>
-          {hosted && <a className="text-sm font-bold text-indigo-700 whitespace-nowrap" href="/approvals/docs/">전자결재</a>}
+          <a className="text-xs sm:text-sm font-bold text-indigo-700 whitespace-nowrap" href="/approvals/docs/">전자결재</a>
           <button
             onClick={onEnterWorkspaceOrLogin}
             className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
@@ -153,11 +128,6 @@ export function PublicChurchHome({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {apiNotice && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
-            {apiNotice}
-          </div>
-        )}
         {/* 첫 화면: 교회 SNS 최신 배포 기준 피드 */}
         {tab === "sns" && (
           <>
@@ -275,6 +245,7 @@ export function PublicChurchHome({
         {/* 교회 안내 (CMS 섹션) */}
         {tab === "about" && (
           <div className="space-y-4">
+            {!homeData.sections.length && <p className="py-8 text-center">아직 등록된 교회 안내가 없습니다.</p>}
             {homeData.sections.map((sec) => (
               <section
                 key={sec.id}

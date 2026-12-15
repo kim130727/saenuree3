@@ -17,6 +17,7 @@ app_name = "workspace"
 
 urlpatterns = [
     path("me/", api_views.api_me, name="api_me"),
+    path("auth/signup/", api_views.api_signup, name="api_signup"),
     path("auth/login/", api_views.api_login, name="api_login"),
     path("auth/logout/", api_views.api_logout, name="api_logout"),
     path("users/directory/", approval_views.api_user_directory, name="api_user_directory"),

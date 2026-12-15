@@ -88,3 +88,9 @@
 - 회원 DB에서는 Django의 BCryptSHA256PasswordHasher와 PostgreSQL pgcrypto를 사용한다. Worker와 Django의 로그인 세션은 공유하지 않는다. 회원 DB가 비어 있던 상태에서 시작했고 기존 로컬 체험 비밀번호나 과거 EC2 계정은 이전하지 않았다.
 - 5MB 이하 개별 첨부를 PostgreSQL에 384KiB 단위로 저장한다. 파일 메타데이터와 문서 변경은 하나의 트랜잭션으로 처리한다. PostgreSQL 환경의 Django 저장소 어댑터는 같은 첨부를 읽고 기존 파일은 파일시스템으로 전달한다. ZIP과 CSV는 접근 권한이 확인된 데이터로 브라우저에서 만든다.
 - SQLite 회귀 테스트와 별개로 로컬 PostgreSQL에서 `scripts/test_eapproval_gateway.py`를 실행한다. Django와 Worker의 호환성, 중복 상신, 순서 및 권한, 회수와 재상신을 검증하고 트랜잭션을 되돌린다. 두 구현의 변경 시 양쪽 검증을 함께 수행한다.
+
+## ADR-014 — Django 세션과 PostgreSQL 문서 저장 통합 (2026-12-15)
+
+ADR-013의 로그인 및 요청 처리 방식을 대체한다. Workers는 정적 화면과 Django 요청 전달을 담당한다. 회원가입은 기존 SignupForm, 로그인은 Django 인증과 세션, 결재 권한은 기존 Django 권한 함수에 맡긴다. 브라우저의 체험 계정과 문서는 서버로 복사하지 않으며 통신 실패 시 재시도 화면을 제공한다.
+
+PostgreSQL에서 생성한 새 업무 문서는 DatabaseStorageAdapter가 workspace_workspacefile에 바이너리 원본을 저장한다. 메타데이터와 원본은 같은 트랜잭션에 포함한다. 기존 문서는 storage_provider에 따라 읽고 SQLite 개발 환경에서는 파일시스템을 쓴다. 기존 결재 첨부와 업무 문서는 각각 기존 저장소를 유지한다. DB 용량 및 백업에는 새 문서 원본 크기도 반영해야 한다.

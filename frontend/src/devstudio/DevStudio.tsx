@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Code2, RefreshCw } from "lucide-react";
-import { apiRequest, isStandaloneMode } from "../api/client";
+import { apiRequest } from "../api/client";
 import { providers, promptFor, type Provider, type Task } from "./task";
 
-interface Board { pilot?: boolean; participant?: string; admin: boolean; tasks: Task[] }
+interface Board { admin: boolean; tasks: Task[] }
 const card = "rounded-2xl border border-slate-200 bg-white p-5 space-y-4";
 const button = "rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-50 disabled:opacity-50";
 const primary = "rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50";
@@ -84,29 +84,15 @@ function MyRun({ task, act }: { task: Task; act: (path: string, data?: object) =
   );
 }
 
-export default function DevStudio({ userId }: { userId: number }) {
+export default function DevStudio() {
   const [board, setBoard] = useState<Board>();
   const [manage, setManage] = useState(location.pathname.replace(/\/$/, "") === "/dev-studio/admin");
   const [editing, setEditing] = useState<Task | "new">();
   const [provider, setProvider] = useState<Provider>("Codex");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pilot = isStandaloneMode() && location.hostname === "saenuree3.kim130727.workers.dev";
-  const standalone = isStandaloneMode() && !pilot;
-  const [clientId] = useState(() => {
-    if (!pilot) return "";
-    const key = "studio-pilot-" + userId;
-    const existing = localStorage.getItem(key);
-    if (existing) return existing;
-    const id = crypto.randomUUID();
-    localStorage.setItem(key, id);
-    return id;
-  });
-
   function request<T>(path: string, options: RequestInit = {}) {
-    return apiRequest<T>(root + path, {
-      ...options, headers: clientId ? { "X-Studio-Client": clientId } : {},
-    });
+    return apiRequest<T>(root + path, options);
   }
 
   async function refresh() {
@@ -122,13 +108,11 @@ export default function DevStudio({ userId }: { userId: number }) {
   }
 
   useEffect(() => {
-    if (standalone) return;
     const load = () => refresh().catch(() => setError("목록을 불러오지 못했습니다. 로그인 및 서버 연결을 확인하세요."));
     void load();
-    if (pilot) return;
     const timer = window.setInterval(load, 30000);
     return () => clearInterval(timer);
-  }, [standalone, pilot]);
+  }, []);
 
   async function act(path = "", data: object = {}, method = "POST") {
     setBusy(true);
@@ -158,12 +142,6 @@ export default function DevStudio({ userId }: { userId: number }) {
         </div>
         {board?.admin && <button className={button} onClick={() => switchMode(!manage)}>{admin ? "성도 화면" : "업무 관리"}</button>}
       </header>
-      {pilot && <aside className="rounded-xl bg-amber-50 p-4 leading-6 text-amber-950">
-        <strong>공개 체험 {board?.participant} · 이 브라우저에서만 내 예약을 관리할 수 있습니다.</strong>
-        <p>모두가 업무를 볼 수 있습니다. 가상 데이터만 입력하고 다른 사람이 작성한 프롬프트는 실행 전에 검토하세요.
-          업무 관리에서 직접 등록하고, 새로고침 버튼으로 다른 참여자의 변경 사항을 확인하세요.</p>
-      </aside>}
-      {standalone ? <p className={card}>공동 업무를 예약하려면 Django 서버에 연결한 뒤 교회 계정으로 로그인하세요. 단독 모드에서는 예약할 수 없습니다.</p> :
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         {!admin && <div className={card}>
           <h2 className="font-semibold text-slate-900">AI 도구 선택 · 직접 실행 (guided)</h2>
@@ -198,10 +176,6 @@ export default function DevStudio({ userId }: { userId: number }) {
             <p className="whitespace-pre-wrap">{task.acceptance}</p>
             <p className="mt-2">필수 검사 · {task.check_id}</p>
           </details>
-          {admin && task.owned && task.status === "SUBMITTED" &&
-            <button className={button} onClick={() => {
-              if (confirm("제출된 체험 업무를 목록에서 숨길까요?")) act(`tasks/${task.id}/`, { revision: task.revision }, "DELETE");
-            }}>목록에서 숨기기</button>}
           {task.status === "OPEN" && (!admin || task.owned !== false) && (admin ? <div className="flex gap-2">
             <button className={button} disabled={!!editing} onClick={() => setEditing(task)}>수정</button>
             <button className={button} disabled={!!editing} onClick={() => {
@@ -212,7 +186,7 @@ export default function DevStudio({ userId }: { userId: number }) {
           {!admin && task.run?.mine && task.status === "RESERVED" && <MyRun key={task.run.id} task={task} act={act} />}
           {task.run?.pr_url && <a className="block font-semibold text-indigo-700 underline" href={task.run.pr_url} target="_blank" rel="noreferrer">GitHub에서 PR 및 검사 결과 확인 ↗</a>}
         </article>)}
-      </fieldset>}
+      </fieldset>
     </section>
   );
 }

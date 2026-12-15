@@ -680,7 +680,7 @@ class WorkspaceApiTests(TestCase):
         # 1) 비로그인 상태에서 공개 홈페이지 접근 가능 & 내부 회의/문서는 401 차단
         pub_home_init = self.client.get(reverse("workspace:api_public_home"))
         self.assertEqual(pub_home_init.status_code, 200)
-        self.assertGreaterEqual(len(pub_home_init.json()["sections"]), 3)
+        self.assertEqual(pub_home_init.json()["sections"], [])
         self.assertEqual(self.client.get(reverse("workspace:api_meetings")).status_code, 401)
 
         # 2) 목회자가 전자주보 초안 생성 (XSS 페이로드 정제 + 초안은 비공개 유지)
@@ -790,3 +790,48 @@ class WorkspaceApiTests(TestCase):
         self.client.force_login(self.outsider)
         outsider_meetings = self.client.get(reverse("workspace:api_meetings")).json()["meetings"]
         self.assertEqual(len(outsider_meetings), 0)
+
+
+class MemberSessionTests(TestCase):
+    def test_signup_uses_django_credentials_and_session(self):
+        import secrets
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        signup = reverse("workspace:api_signup")
+        login = reverse("workspace:api_login")
+        me = reverse("workspace:api_me")
+        data = {"username": "member-test", "full_name": "신규 회원", "email": "",
+                "password1": secrets.token_urlsafe(24), "password2": "wrong", "is_staff": "true"}
+        self.assertEqual(client.post(signup, data, content_type="application/json").status_code, 403)
+        client.defaults["HTTP_X_CSRFTOKEN"] = client.get(me).json()["csrf_token"]
+        self.assertEqual(client.post(signup, data, content_type="application/json").status_code, 400)
+        data["password2"] = data["password1"]
+        self.assertEqual(client.post(signup, data, content_type="application/json").status_code, 201)
+        self.assertEqual(client.post(signup, data, content_type="application/json").status_code, 400)
+        result = client.post(login, {"username": data["username"], "password": data["password1"]},
+                             content_type="application/json").json()
+        self.assertEqual(result["user"]["display_name"], "신규 회원")
+        self.assertFalse(result["user"]["is_superuser"])
+        self.assertFalse(User.objects.get(pk=result["user"]["id"]).is_staff)
+        self.assertTrue(client.get(me).json()["authenticated"])
+        client.defaults["HTTP_X_CSRFTOKEN"] = result["csrf_token"]
+        self.assertEqual(client.post(reverse("workspace:api_logout")).status_code, 200)
+        self.assertFalse(client.get(me).json()["authenticated"])
+
+
+class DatabaseStorageTests(TestCase):
+    def test_binary_round_trip_and_conflict(self):
+        from .storage import get_storage_adapter
+
+        store = get_storage_adapter("database")
+        file = store.create(name="주보.hwpx", content=bytes(range(256)), folder_id="one")
+        self.assertEqual(store.download(file.file_id), bytes(range(256)))
+        self.assertEqual(store.list("one"), [file])
+        saved = store.update(file_id=file.file_id, content=b"two", expected_etag=file.etag)
+        with self.assertRaises(StorageConflictError):
+            store.update(file_id=file.file_id, content=b"old", expected_etag=file.etag)
+        store.move(file_id=file.file_id, target_folder_id="two")
+        self.assertEqual(store.get_version(file.file_id), saved.etag)
+        self.assertEqual(store.download(file.file_id), b"two")
+        self.assertTrue(store.delete(file.file_id))

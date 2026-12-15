@@ -61,44 +61,6 @@ def _validate_social_url(provider: str, url: str) -> str:
     return cleaned
 
 
-def _ensure_default_home_sections(church) -> None:
-    if HomePageSection.objects.filter(church=church).exists():
-        return
-    defaults = [
-        (
-            HomePageSection.SectionType.HERO,
-            f"{church.name}에 오신 것을 환영합니다",
-            "말씀과 기도로 세상을 섬기는 건강한 공동체",
-            "매주 주일예배 전자주보, 설교 영상, 사역 소식을 웹과 모바일에서 편리하게 확인하세요.",
-            1,
-        ),
-        (
-            HomePageSection.SectionType.WORSHIP_TIMES,
-            "예배 시간 안내",
-            "함께 모여 하나님을 예배합니다",
-            "주일예배: 주일 오전 11:00\n수요예배: 수요일 오후 7:30\n금요기도회: 금요일 오후 8:30",
-            2,
-        ),
-        (
-            HomePageSection.SectionType.NEW_FAMILY,
-            "새가족 안내 및 오시는 길",
-            "처음 방문하신 분들을 진심으로 환영합니다",
-            "예배 후 새가족실에서 따뜻한 다과와 함께 교회를 안내해 드립니다.",
-            3,
-        ),
-    ]
-    for stype, title, subtitle, body, order in defaults:
-        HomePageSection.objects.create(
-            church=church,
-            section_type=stype,
-            title=title,
-            subtitle=subtitle,
-            body=body,
-            display_order=order,
-            is_published=True,
-        )
-
-
 @require_GET
 def api_public_home(request):
     """
@@ -106,7 +68,6 @@ def api_public_home(request):
     내부 문서·비공개 회의·결재 정보는 절대 포함하지 않는다.
     """
     church = get_or_create_default_church()
-    _ensure_default_home_sections(church)
     _promote_due_scheduled_bulletins(church)
 
     sections = HomePageSection.objects.filter(church=church, is_published=True).order_by("display_order", "id")
@@ -176,7 +137,6 @@ def api_public_home(request):
 @api_login_required
 def api_cms_sections(request):
     church = get_or_create_default_church()
-    _ensure_default_home_sections(church)
 
     if request.method == "GET":
         sections = HomePageSection.objects.filter(church=church).order_by("display_order", "id")

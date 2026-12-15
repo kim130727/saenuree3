@@ -10,34 +10,21 @@
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/devstudio/*",
-      "/api/approval-pilot/*",
-      "/api/eapproval/*"
+      "/api/*",
+      "/accounts/*",
+      "/approvals/*",
+      "/admin/*",
+      "/static/*",
+      "/media/*"
     ]
   },
-  "main": "./worker/index.mjs",
+  "main": "./worker/django.mjs",
   "ratelimits": [
-    {
-      "name": "STUDIO_LIMIT",
-      "namespace_id": "7313",
-      "simple": {
-        "limit": 60,
-        "period": 60
-      }
-    },
     {
       "name": "EA_AUTH",
       "namespace_id": "7314",
       "simple": {
         "limit": 12,
-        "period": 60
-      }
-    },
-    {
-      "name": "EA_LIMIT",
-      "namespace_id": "7315",
-      "simple": {
-        "limit": 240,
         "period": 60
       }
     }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { LogOut, PenLine } from "lucide-react";
-import { LoginView } from "../components/LoginView";
 import { accounts, api, base, boxes, errorText, type Member } from "./api";
 import { Banner, button, primary } from "./common";
 import { DocumentPage, Documents, Editor } from "./Documents";
@@ -64,7 +63,7 @@ export default function Portal() {
     return (
       <>
         <Banner message={error} />
-        <LoginView member churchName="새누리3교회" onBackToHome={() => location.assign("/")} />
+        <a href="/accounts/login/">로그인</a>
       </>
     );
   const nav = [

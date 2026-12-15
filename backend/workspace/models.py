@@ -142,6 +142,19 @@ class StorageFolder(models.Model):
         return f"{self.name} ({self.purpose})"
 
 
+class WorkspaceFile(models.Model):
+    """Server-managed binary content for the database storage adapter."""
+
+    key = models.CharField(max_length=32, primary_key=True)
+    name = models.CharField(max_length=512)
+    folder = models.CharField(max_length=500, blank=True)
+    mime_type = models.CharField(max_length=255)
+    content = models.BinaryField()
+    size = models.PositiveBigIntegerField()
+    digest = models.CharField(max_length=64)
+    modified = models.DateTimeField(auto_now=True)
+
+
 class OfficeDocument(models.Model):
     class DocType(models.TextChoices):
         HWP = "HWP", "한글 (HWP)"
@@ -179,7 +192,7 @@ class OfficeDocument(models.Model):
     storage_provider = models.CharField(
         "저장소",
         max_length=30,
-        choices=StorageConnection.Provider.choices,
+        choices=[*StorageConnection.Provider.choices, ("database", "데이터베이스")],
         default=StorageConnection.Provider.LOCAL,
     )
     storage_folder = models.ForeignKey(

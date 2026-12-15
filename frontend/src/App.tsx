@@ -1,3 +1,4 @@
+import { ConnectionError } from "./components/ConnectionError";
 import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   BarChart3,
@@ -37,8 +38,6 @@ import {
 } from "lucide-react";
 import { workspaceApi } from "./api/client";
 import { ApprovalSubmitModal } from "./components/ApprovalSubmitModal";
-import { ApprovalBoard } from "./approvals/ApprovalBoard";
-import { folders as approvalFolders, isPilot, labels, loadBoard, nameOf } from "./approvals/pilot";
 import { BulletinCmsWorkspace } from "./components/BulletinCmsWorkspace";
 import { ChurchDataWorkspace } from "./components/ChurchDataWorkspace";
 import { LoginView } from "./components/LoginView";
@@ -109,13 +108,11 @@ const NAV_ITEMS: NavItem[] = [
   { key: "data", label: "사역 데이터", icon: <BarChart3 className="w-5 h-5" /> },
   { key: "calendar", label: "일정", icon: <Calendar className="w-5 h-5" />, phaseBadge: "P8" },
   { key: "members", label: "회원 및 조직", icon: <Users className="w-5 h-5" /> },
-  { key: "settings", label: "설정 (로컬 저장소)", icon: <Settings className="w-5 h-5" /> },
+  { key: "settings", label: "저장소 설정", icon: <Settings className="w-5 h-5" /> },
   { key: "dev-studio", label: "Church Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
 
 export function App() {
-  const [approvalHash, setApprovalHash] = useState(location.hash);
-  const approvalRoute = location.hostname === "saenuree3.kim130727.workers.dev" && location.hash.startsWith("#approvals-");
   const standaloneEditorDocId = (() => {
     try {
       const raw = new URLSearchParams(window.location.search).get("editorDocId");
@@ -130,28 +127,12 @@ export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">(
-    standaloneEditorDocId || studioRoute() || approvalRoute ? "workspace" : "public"
+    standaloneEditorDocId || studioRoute() ? "workspace" : "public"
   );
   const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [activeNav, setActiveNav] = useState<NavKey>(approvalRoute ? "approvals" : studioRoute() ? "dev-studio" : "home");
+  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : "home");
   useEffect(() => {
-    const sync = () => {
-      setApprovalHash(location.hash);
-      if (location.hash.startsWith("#approvals-") && isPilot()) {
-        setActiveNav("approvals");
-        setViewMode("workspace");
-        setMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
-  useEffect(() => {
-    if (activeNav !== "approvals" && location.hash.startsWith("#approvals-") && isPilot()) {
-      history.replaceState(null, "", location.pathname + location.search);
-      setApprovalHash("");
-    }
     if (activeNav === "dev-studio" && !studioRoute()) {
       window.history.replaceState(null, "", "/dev-studio");
     } else if (activeNav !== "dev-studio" && studioRoute()) {
@@ -162,7 +143,8 @@ export function App() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [approvalUnavailable, setApprovalUnavailable] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const [dataError, setDataError] = useState(false);
   const [documents, setDocuments] = useState<OfficeDocumentItem[]>([]);
   const [approvals, setApprovals] = useState<{
     inbox: ApprovalSummaryItem[];
@@ -209,13 +191,9 @@ export function App() {
     try {
       const data = await workspaceApi.me();
       setMe(data);
+      setSessionError(false);
     } catch {
-      setMe({
-        authenticated: false,
-        csrf_token: "",
-        church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
-        user: null,
-      });
+      setSessionError(true);
     } finally {
       setLoadingAuth(false);
     }
@@ -233,24 +211,6 @@ export function App() {
       workspaceApi.listStorageFolders(),
       workspaceApi.listNotifications(),
     ]);
-    if (isPilot() && activeNav === "home") {
-      try {
-        const board = await loadBoard(false);
-        setApprovalUnavailable(false);
-        const boxes = approvalFolders(board);
-        dashData.approvals = {
-          inbox_count: boxes.inbox.length, my_docs_count: boxes.mine.length, received_count: boxes.received.length,
-          completed_count: boxes.completed.length, rejected_count: boxes.rejected.length,
-          pending_items: boxes.inbox.map(d => ({
-            id: d.id, title: d.title, status: d.status, status_label: labels[d.status],
-            created_by: nameOf(d.author), updated_at: d.updated_at, legacy_url: "#approvals-" + d.id,
-          })),
-        };
-      } catch {
-        setApprovalUnavailable(true);
-        dashData.approvals = { inbox_count: 0, my_docs_count: 0, received_count: 0, completed_count: 0, rejected_count: 0, pending_items: [] };
-      }
-    }
     setDashboard(dashData);
     setApprovals(apprData);
     setFolders(folderData.folders);
@@ -272,10 +232,18 @@ export function App() {
     setDocuments(res.documents);
   };
 
+  const refreshWorkspace = async () => {
+    try {
+      await Promise.all([refreshData(), refreshDocuments(activeNav, searchQuery)]);
+      setDataError(false);
+    } catch {
+      setDataError(true);
+    }
+  };
+
   useEffect(() => {
     if (me?.authenticated) {
-      void refreshData();
-      void refreshDocuments(activeNav, searchQuery);
+      void refreshWorkspace();
     }
   }, [me?.authenticated, activeNav]);
 
@@ -299,8 +267,7 @@ export function App() {
   useEffect(() => {
     if (standaloneEditorDocId || !me?.authenticated) return;
     const onFocus = () => {
-      void refreshData();
-      void refreshDocuments(activeNav, searchQuery);
+      void refreshWorkspace();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
@@ -317,15 +284,31 @@ export function App() {
     fullName: string;
     email: string;
     password: string;
+    passwordConfirm: string;
   }) => {
-    const res = await workspaceApi.signup(payload);
-    setMe(res);
-    setViewMode("workspace");
+    await workspaceApi.signup(payload);
+    try {
+      await handleLogin(payload.username, payload.password);
+    } catch {
+      throw new Error("회원가입을 완료했습니다. 로그인 화면에서 다시 로그인해 주세요.");
+    }
   };
 
   const handleLogout = async () => {
-    await workspaceApi.logout();
-    setMe((prev) => (prev ? { ...prev, authenticated: false, user: null } : null));
+    try {
+      await workspaceApi.logout();
+    } catch {
+      window.alert("로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.");
+      return;
+    }
+    setMe(null);
+    setDashboard(null);
+    setDocuments([]);
+    setApprovals(null);
+    setFolders([]);
+    setSearchQuery("");
+    setActiveNav("home");
+    setDataError(false);
     setOpenTabs([]);
     setActiveTabId(null);
     setViewMode("public");
@@ -512,6 +495,10 @@ export function App() {
         Church Workspace 불러오는 중...
       </div>
     );
+  }
+
+  if (sessionError) {
+    return <div className="min-h-screen grid place-items-center"><ConnectionError retry={loadSession} /></div>;
   }
 
   if (viewMode === "public") {
@@ -1033,7 +1020,7 @@ export function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 setActiveNav("my-docs");
-                void refreshDocuments("my-docs", searchQuery);
+                void refreshDocuments("my-docs", searchQuery).catch(() => setDataError(true));
               }}
             >
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -1080,7 +1067,7 @@ export function App() {
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200"
             >
               {isDriveConnected ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
-              {isDriveConnected ? "Google Drive 연결됨" : "로컬 저장소 (기본)"}
+              {isDriveConnected ? "Google Drive 연결됨" : "교회 서버 저장소"}
             </button>
 
             <div className="text-right hidden md:block">
@@ -1100,6 +1087,7 @@ export function App() {
 
         {/* 본문 컨텐츠 (모바일 하단 탭 공간 확보) */}
         <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+          {dataError && <ConnectionError retry={refreshWorkspace} />}
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
             <>
@@ -1220,15 +1208,13 @@ export function App() {
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="font-bold text-lg text-slate-900">결재 대기 문서 (전자결재)</h2>
                     <a
-                      href={isPilot() ? "#approvals-new" : "/approvals/new/"}
+                      href="/approvals/new/"
                       className="text-sm text-indigo-600 hover:underline inline-flex items-center gap-1"
                     >
                       새 결재 기안 <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
-                  {approvalUnavailable ? (
-                    <p role="alert" className="text-sm text-red-700">결재함을 불러오지 못했습니다. 전자결재에서 새로고침하세요.</p>
-                  ) : dashboard.approvals.pending_items.length === 0 ? (
+                  {dashboard.approvals.pending_items.length === 0 ? (
                     <p className="text-sm text-slate-500 py-6 text-center">
                       현재 처리 대기 중인 결재 문서가 없습니다.
                     </p>
@@ -1407,8 +1393,7 @@ export function App() {
           )}
 
           {/* 전자결재 통합 화면 (기존 eapproval 연동) */}
-          {activeNav === "approvals" && isPilot() && <ApprovalBoard hash={approvalHash} />}
-          {activeNav === "approvals" && !isPilot() && approvals && (
+          {activeNav === "approvals" && approvals && (
             <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1511,7 +1496,7 @@ export function App() {
                   최소 권한 스코프(<code>drive.file</code>) 원칙에 따라 개인 계정과 교회 공식 저장소를 분리 관리합니다.
                   {!dashboard?.storage.google_drive_oauth_configured && (
                     <span className="block mt-1 text-amber-700">
-                      현재 로컬 개발 환경에서는 Google OAuth 환경변수가 미설정되어 있어 로컬 테스트 스토리지 어댑터로 안전하게 동작합니다.
+                      현재 Google Drive 연동이 설정되어 있지 않습니다. 문서는 교회 서버에 저장됩니다.
                     </span>
                   )}
                 </p>
@@ -1649,7 +1634,7 @@ export function App() {
 
           {activeNav === "dev-studio" && (
             <Suspense fallback={<p>Church Dev Studio 불러오는 중…</p>}>
-              <DevStudio userId={me.user.id} />
+              <DevStudio />
             </Suspense>
           )}
 
