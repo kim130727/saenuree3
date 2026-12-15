@@ -3,7 +3,6 @@ import { ConnectionError } from "./ConnectionError";
 import DOMPurify from "dompurify";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  Archive,
   ArrowUpRight,
   BookOpen,
   MapPin,
@@ -49,9 +48,6 @@ export function PublicChurchHome({
   const [homeData, setHomeData] = useState<Awaited<ReturnType<typeof workspaceApi.publicHome>> | null>(
     null
   );
-  const [archive, setArchive] = useState<
-    Awaited<ReturnType<typeof workspaceApi.publicBulletinArchive>>["bulletins"]
-  >([]);
   const [selectedBulletin, setSelectedBulletin] = useState<{
     title: string;
     service_date: string;
@@ -61,18 +57,18 @@ export function PublicChurchHome({
   } | null>(null);
   const [largeText, setLargeText] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState("");
-  const [tab, setTab] = useState<"sns" | "bulletin" | "about" | "archive">("sns");
+  const [tab, setTab] = useState<"sns" | "bulletin" | "about">("sns");
   const [snsFilter, setSnsFilter] = useState<"all" | "youtube" | "instagram">("all");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([workspaceApi.publicHome(), workspaceApi.publicBulletinArchive()])
-      .then(([home, arch]) => {
+    void workspaceApi
+      .publicHome()
+      .then((home) => {
         if (!active) return;
         setHomeData(home);
-        setArchive(arch.bulletins);
         if (home.latest_bulletin) {
           setSelectedBulletin(home.latest_bulletin);
         }
@@ -114,7 +110,6 @@ export function PublicChurchHome({
     { key: "sns", label: "홈", icon: Home },
     { key: "about", label: "교회 안내", icon: MapPin, detail: worship?.body.split("\n")[0] || "예배 시간과 위치" },
     { key: "bulletin", label: "이번 주 주보", icon: BookOpen, detail: latest?.service_date || "전자주보 보기" },
-    { key: "archive", label: "이전 주보", icon: Archive, detail: "주보 모아보기" },
   ] as const;
   function navigate(key: typeof tab) {
     if (key === "bulletin") setSelectedBulletin(latest);
@@ -373,39 +368,6 @@ export function PublicChurchHome({
             )}
           </section>
         )}
-
-        {/* 이전 주보 아카이브 */}
-        {tab === "archive" && (
-          <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <h1 className="text-xl font-bold">전자주보 아카이브 ({archive.length})</h1>
-            {archive.length === 0 ? (
-              <p className="text-sm text-slate-500 py-8 text-center">발행된 주보가 없습니다.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {archive.map((b) => (
-                  <li key={b.id} className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-slate-900">{b.title}</div>
-                      <div className="text-xs text-slate-500">
-                        {b.service_date} · {b.sermon_title} ({b.preacher})
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setSelectedBulletin(b);
-                        setTab("bulletin");
-                        window.scrollTo(0, 0);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
-                    >
-                      열람
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
       </main>
 
       <footer className="bg-white border-t border-slate-200">
@@ -417,7 +379,7 @@ export function PublicChurchHome({
           </div>
         </div>
       </footer>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 py-2 text-xs">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-3 py-2 text-xs">
         {links.map(({key,label,icon: Icon}) => (
           <button key={key} className="grid justify-items-center gap-1" aria-current={tab === key ? "page" : undefined}
             onClick={() => navigate(key)}><Icon size={20}/>{label}</button>
