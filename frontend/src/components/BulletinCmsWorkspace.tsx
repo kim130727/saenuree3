@@ -2,17 +2,49 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Code2, Globe, Instagram, Newspaper, Plus, Share2, Trash2, Youtube } from "lucide-react";
 import { workspaceApi } from "../api/client";
 
-function detectSocialBadge(url: string): { label: string; tone: string } | null {
+function detectSocialPreview(url: string): {
+  label: string;
+  tone: string;
+  embedUrl?: string;
+  isVertical?: boolean;
+} | null {
   try {
     const parsed = new URL(url.trim());
     const host = parsed.hostname.toLowerCase();
     if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(host)) {
-      if (parsed.pathname.startsWith("/shorts/")) return { label: "YouTube Shorts", tone: "bg-rose-50 text-rose-700" };
-      if (parsed.pathname.startsWith("/live/")) return { label: "YouTube 라이브", tone: "bg-rose-50 text-rose-700" };
-      return { label: "YouTube", tone: "bg-rose-50 text-rose-700" };
+      let ytId = "";
+      if (host === "youtu.be") {
+        ytId = parsed.pathname.replace(/^\/+/, "").split("/")[0] || "";
+      } else if (/^\/(shorts|embed|live)\//.test(parsed.pathname)) {
+        ytId = parsed.pathname.split("/").filter(Boolean)[1] || "";
+      } else {
+        ytId = parsed.searchParams.get("v") || "";
+      }
+      const validId = /^[A-Za-z0-9_-]{11}$/.test(ytId) ? ytId : "";
+      const label = parsed.pathname.startsWith("/shorts/")
+        ? "YouTube Shorts"
+        : parsed.pathname.startsWith("/live/")
+          ? "YouTube 라이브"
+          : "YouTube";
+      return {
+        label,
+        tone: "bg-rose-50 text-rose-700",
+        embedUrl: validId ? `https://www.youtube-nocookie.com/embed/${validId}` : undefined,
+      };
     }
     if (["instagram.com", "www.instagram.com", "m.instagram.com"].includes(host)) {
-      if (/^\/reels?\//.test(parsed.pathname)) return { label: "Instagram 릴스", tone: "bg-pink-50 text-pink-700" };
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      for (let i = 0; i < parts.length - 1; i += 1) {
+        if (["reel", "reels", "p"].includes(parts[i]) && /^[A-Za-z0-9_-]{5,40}$/.test(parts[i + 1])) {
+          const kind = parts[i] === "p" ? "p" : "reel";
+          return {
+            label: kind === "reel" ? "Instagram 릴스" : "Instagram 게시물",
+            tone: "bg-pink-50 text-pink-700",
+            embedUrl: `https://www.instagram.com/${kind}/${parts[i + 1]}/embed/`,
+            isVertical: true,
+          };
+        }
+      }
       return { label: "Instagram", tone: "bg-pink-50 text-pink-700" };
     }
   } catch {
@@ -144,7 +176,7 @@ export function BulletinCmsWorkspace({
     }
   };
 
-  const detectedBadge = detectSocialBadge(snsUrl);
+  const detectedBadge = detectSocialPreview(snsUrl);
 
   return (
     <div className="space-y-6">
@@ -340,6 +372,22 @@ export function BulletinCmsWorkspace({
                 </button>
               </div>
             </fieldset>
+            {detectedBadge?.embedUrl && (
+              <div className="pt-2">
+                <div className="text-xs font-semibold text-slate-600 mb-2">
+                  홈페이지 미리보기 ({detectedBadge.label})
+                </div>
+                <div className={detectedBadge.isVertical ? "max-w-sm rounded-xl overflow-hidden border border-slate-200 bg-white" : "max-w-lg rounded-xl overflow-hidden border border-slate-200 bg-slate-900"}>
+                  <iframe
+                    title="SNS 미리보기"
+                    src={detectedBadge.embedUrl}
+                    className={detectedBadge.isVertical ? "w-full h-[460px] border-0" : "w-full aspect-video border-0"}
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              </div>
+            )}
           </form>
         ) : (
           <p className="text-xs text-slate-500 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">

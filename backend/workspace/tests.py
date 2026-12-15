@@ -710,8 +710,9 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(reel_post["provider"], "instagram")
         self.assertEqual(reel_post["embed_id"], "reel/C8xYzAb1234")
         self.assertIn("릴스", reel_post["title"])
-        # 동일 릴스 다른 URL 형식(/reels/) 중복 차단
+        # 동일 릴스 다른 URL 형식(/reels/ 및 /<username>/reel/) 중복 차단
         self.assertEqual(save("https://instagram.com/reels/C8xYzAb1234/").status_code, 409)
+        self.assertEqual(save("https://www.instagram.com/saenuree3church/reel/C8xYzAb1234/").status_code, 409)
         # 삭제 권한 및 삭제 동작 검증
         del_url = reverse("workspace:api_cms_social_post_delete", kwargs={"post_id": reel_post["id"]})
         self.client.force_login(self.outsider)
