@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { approvals } from "./approvals.mjs";
+import { gateway } from "./ea/gateway.mjs";
 
 const prefix = "/api/devstudio/";
 const approvalPrefix = "/api/approval-pilot/";
@@ -136,6 +137,7 @@ async function handle(request, env, path, approval) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/eapproval/")) return gateway(request, env);
     const approval = path.startsWith(approvalPrefix);
     if (!approval && !path.startsWith(prefix)) return env.ASSETS.fetch(request);
     try {

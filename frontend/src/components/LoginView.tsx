@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, Building2, Lock, Mail, User, UserPlus } from "lucide-react";
 import { isStandaloneMode } from "../api/client";
+import { api, hosted } from "../eapproval/api";
 
 interface LoginViewProps {
   churchName: string;
-  onLogin: (username: string, password: string) => Promise<void>;
-  onSignup: (payload: {
+  member?: boolean;
+  onLogin?: (username: string, password: string) => Promise<void>;
+  onSignup?: (payload: {
     username: string;
     fullName: string;
     email: string;
@@ -14,8 +16,8 @@ interface LoginViewProps {
   onBackToHome: () => void;
 }
 
-export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: LoginViewProps) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+export function LoginView({ churchName, onLogin, onSignup, onBackToHome, member = false }: LoginViewProps) {
+  const [mode, setMode] = useState<"login" | "signup">(member && location.pathname.includes("signup") ? "signup" : "login");
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -31,9 +33,15 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
     setError("");
     setLoading(true);
     try {
-      if (mode === "login") {
+      if (hosted && (member || mode === "signup" || username.trim() !== "admin")) {
+        if (mode === "signup" && password !== passwordConfirm) throw Error("비밀번호 확인이 일치하지 않습니다.");
+        const payload = { username: username.trim(), password, full_name: fullName.trim(), email: email.trim() };
+        await api(mode, payload);
+        const next = location.hash === "#approvals-new" ? "/approvals/new/" : "/approvals/docs/";
+        location.replace(member && !/^\/accounts\/(login|signup|logout)/.test(location.pathname) ? location.pathname : next);
+      } else if (mode === "login" && onLogin) {
         await onLogin(username, password);
-      } else {
+      } else if (onSignup) {
         if (password !== passwordConfirm) {
           setError("비밀번호와 비밀번호 확인이 일치하지 않습니다.");
           return;
@@ -64,17 +72,21 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">
-              {mode === "login" ? "Church Workspace" : "회원가입"}
+              {mode === "login" ? member ? "회원 전자결재" : "Church Workspace" : "회원가입"}
             </h1>
             <p className="text-sm text-slate-500">{churchName} 통합 사역 플랫폼</p>
           </div>
         </div>
 
-        {standalone && mode === "login" && (
+        {hosted && (member || mode === "signup") && <p className="text-sm mb-4 text-indigo-700">
+          {mode === "signup" ? "전자결재 회원가입 · 문자 포함 10자 이상의 비밀번호를 사용하세요. 시험용 정보만 입력하세요." : "전자결재 회원 아이디로 로그인하세요. 공개 체험 계정과 구분됩니다."}
+        </p>}
+        {standalone && !member && mode === "login" && (
           <div className="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-800 space-y-1">
-            <div className="font-semibold">프론트엔드 단독 체험 모드 실행 중</div>
+            <div className="font-semibold">{hosted ? "전자결재 회원은 가입한 아이디로 로그인하세요." : "프론트엔드 단독 체험 모드 실행 중"}</div>
             <div>
-              체험 계정: <strong>admin</strong> / 비밀번호: <strong>1234</strong> (또는 아래에서 새 계정 회원가입)
+              공개 체험 계정: <strong>admin</strong> / 비밀번호: <strong>1234</strong>
+              {hosted && <a className="block underline font-bold mt-1" href="/approvals/new/">회원 전자결재 · 첨부파일과 재상신 사용</a>}
             </div>
           </div>
         )}
@@ -124,7 +136,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="알림 메일 수신용"
+                    placeholder="이메일 (선택)"
                     className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base"
                   />
                 </div>
@@ -182,7 +194,11 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome }: Login
         <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-sm text-slate-500">
           {mode === "login" ? (
             <>
-              {!standalone ? (
+              {hosted ? (
+                <a href={member ? "/#approvals-new" : "/approvals/docs/"} className="hover:text-indigo-600 underline">
+                  {member ? "공개 체험 화면" : "회원 전자결재"}
+                </a>
+              ) : !standalone ? (
                 <a href="/accounts/login/" className="hover:text-indigo-600 underline">
                   기존 전자결재 로그인
                 </a>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { hosted } from "../eapproval/api";
 import DOMPurify from "dompurify";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -173,9 +174,10 @@ export function PublicChurchHome({
             </button>
           </nav>
 
+          {hosted && <a className="text-sm font-bold text-indigo-700 whitespace-nowrap" href="/approvals/docs/">전자결재</a>}
           <button
             onClick={onEnterWorkspaceOrLogin}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <LogIn className="w-4 h-4" />
             {isAuthenticated ? "업무 공간" : "로그인"}

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/pilot.test.mjs tests/approvals.test.mjs",
+    "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/pilot.test.mjs tests/approvals.test.mjs tests/eapproval.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
