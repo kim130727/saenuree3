@@ -10,7 +10,8 @@
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/devstudio/*"
+      "/api/devstudio/*",
+      "/api/approval-pilot/*"
     ]
   },
   "main": "./worker/index.mjs",

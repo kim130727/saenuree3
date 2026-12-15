@@ -1,6 +1,8 @@
 import { neon } from "@neondatabase/serverless";
+import { approvals } from "./approvals.mjs";
 
 const prefix = "/api/devstudio/";
+const approvalPrefix = "/api/approval-pilot/";
 const respond = (data, status = 200) => Response.json(data, {
   status, headers: { "Cache-Control": "private, no-store" },
 });
@@ -46,8 +48,8 @@ async function mainSha(env) {
   return /^[a-f0-9]{40}$/.test(sha) ? sha : null;
 }
 
-async function handle(request, env, path) {
-  const key = request.headers.get("X-Studio-Client") || "";
+async function handle(request, env, path, approval) {
+  const key = request.headers.get(approval ? "X-Approval-Client" : "X-Studio-Client") || "";
   if (!/^[0-9a-f-]{36}$/.test(key)) return fail("체험 브라우저를 확인할 수 없습니다.", 401);
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) return fail("허용되지 않은 출처입니다.", 403);
@@ -58,7 +60,8 @@ async function handle(request, env, path) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   const user = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
   const sql = neon(env.STUDIO_DATABASE_URL);
-  if (method === "GET" && path === "tasks/") {
+  if (approval && method !== "POST") return fail("지원하지 않는 요청입니다.", 405);
+  if (!approval && method === "GET" && path === "tasks/") {
     const rows = await sql`SELECT *, expires_at > now() AS active FROM studio_pilot.tasks
       WHERE slot IS NOT NULL ORDER BY spec->>'priority', id DESC`;
     return respond({ admin: true, pilot: true, participant: user.slice(0, 6), tasks: rows.map(r => present(r, user)) });
@@ -69,6 +72,7 @@ async function handle(request, env, path) {
   let data;
   try { data = JSON.parse(body || "{}"); } catch { return fail("입력 형식을 확인하세요."); }
   if (!data || typeof data !== "object" || body.length > 32000) return fail("입력 형식을 확인하세요.");
+  if (approval) return approvals(sql, user, path, data);
   const spec = specification(data);
   const invalid = () => fail("업무 내용과 허용 경로, 검사 및 우선순위를 확인하세요.");
   if (path === "tasks/" && method === "POST") {
@@ -132,11 +136,12 @@ async function handle(request, env, path) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (!path.startsWith(prefix)) return env.ASSETS.fetch(request);
+    const approval = path.startsWith(approvalPrefix);
+    if (!approval && !path.startsWith(prefix)) return env.ASSETS.fetch(request);
     try {
-      return await handle(request, env, path.slice(prefix.length));
+      return await handle(request, env, path.slice(approval ? approvalPrefix.length : prefix.length), approval);
     } catch (err) {
-      if (err.code === "23505") return fail("이미 예약한 업무가 있습니다.", 409);
+      if (!approval && err.code === "23505") return fail("이미 예약한 업무가 있습니다.", 409);
       return fail("체험 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.", 503);
     }
   },

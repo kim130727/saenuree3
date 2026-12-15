@@ -7,6 +7,7 @@ import {
   defaultBindingKindForDocType,
 } from "../adapters/office/templateBinder";
 import { ApprovalSubmitModal } from "./ApprovalSubmitModal";
+import { isPilot } from "../approvals/pilot";
 import type {
   DepartmentMembershipInfo,
   DocumentSubmissionItem,
@@ -680,9 +681,9 @@ export function TemplatesWorkspace({
                           결재 상신
                         </button>
                       )}
-                      {sub.approval_document_id && (
+                      {sub.approval_document_id && (!isPilot() || sub.pilot_approval) && (
                         <a
-                          href={`/approvals/${sub.approval_document_id}/`}
+                          href={isPilot() ? `#approvals-${sub.approval_document_id}` : `/approvals/${sub.approval_document_id}/`}
                           className="px-2.5 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold inline-flex items-center gap-1"
                         >
                           결재 #{sub.approval_document_id}

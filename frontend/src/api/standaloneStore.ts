@@ -672,6 +672,31 @@ function extractYoutubeId(url: string): string {
 }
 
 export const standaloneApi = {
+  linkPilotSubmission(id: number, approvalId: number) {
+    const state = loadState();
+    const sub = state.submissions.find(s => s.id === id && s.created_by.id === state.currentUserId);
+    if (!sub) return;
+    sub.status = "SUBMITTED";
+    sub.status_label = "제출됨";
+    sub.approval_document_id = approvalId;
+    sub.pilot_approval = true;
+    saveState(state);
+  },
+
+  updatePilotSubmissions(docs: { id: number; status: string }[]) {
+    const state = loadState();
+    let changed = false;
+    for (const sub of state.submissions) {
+      if (!sub.pilot_approval || sub.created_by.id !== state.currentUserId || sub.status !== "SUBMITTED") continue;
+      const doc = docs.find(d => d.id === sub.approval_document_id);
+      if (!doc || doc.status === "IN_PROGRESS") continue;
+      sub.status = doc.status === "COMPLETED" ? "APPROVED" : "REJECTED";
+      sub.status_label = doc.status === "COMPLETED" ? "승인완료" : "반려됨";
+      changed = true;
+    }
+    if (changed) saveState(state);
+  },
+
   async me(): Promise<MeResponse> {
     return buildMeResponse(loadState());
   },
