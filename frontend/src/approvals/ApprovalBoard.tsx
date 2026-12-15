@@ -102,9 +102,9 @@ export function ApprovalBoard({ hash }: { hash: string }) {
       <p>다른 브라우저에서도 전자결재를 열면 참여 번호가 생깁니다. 혼자 시험할 때는 본인을 결재자로 선택하세요.</p>
       <p>브라우저와 계정별로 구분되며 사이트 데이터를 지우면 접근할 수 없습니다. 가상 정보만 사용하세요.</p>
     </aside>
-    <nav className="flex flex-wrap gap-2" aria-label="결재함">
+    <nav className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-3" aria-label="결재함">
       {(Object.keys(tabs) as Folder[]).map(key => <a key={key} href={"#approvals-" + key}
-        className={key === folder ? primary : button}>{tabs[key]} {docs?.[key].length ?? 0}</a>)}
+        aria-current={key === folder ? "page" : undefined} className={key === folder ? primary : button}>{tabs[key]} {docs?.[key].length ?? 0}</a>)}
     </nav>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {loading && <p role="status" className="text-sm text-slate-600">결재함을 불러오는 중…</p>}

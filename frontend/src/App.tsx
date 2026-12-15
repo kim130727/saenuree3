@@ -954,18 +954,15 @@ export function App() {
   const isDriveConnected = dashboard?.storage.google_drive_status === "CONNECTED";
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="workspace min-h-screen flex bg-slate-50 text-slate-900">
       {/* 좌측 사이드바 (데스크톱 고정 / 모바일 드로어) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 transform transition-transform lg:static lg:translate-x-0 flex flex-col ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 transform transition-transform lg:sticky top-0 h-dvh shrink-0 lg:translate-x-0 flex flex-col ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible"
         }`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100">
-          <div>
-            <div className="font-bold text-slate-900 text-lg leading-tight">Church Workspace</div>
-            <div className="text-xs text-slate-500">{me.church.name}</div>
-          </div>
+          <button aria-label="교회 홈페이지" onClick={() => setViewMode("public")} className="church-wordmark" />
           <button
             className="lg:hidden p-1.5 text-slate-500"
             onClick={() => setMobileMenuOpen(false)}
@@ -993,6 +990,7 @@ export function App() {
             return (
               <button
                 key={item.key}
+                aria-current={active ? "page" : undefined}
                 onClick={() => {
                   setActiveNav(item.key);
                   setMobileMenuOpen(false);
@@ -1105,35 +1103,38 @@ export function App() {
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
             <>
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">
-                  안녕하세요, {me.user.display_name}님
-                </h1>
-                <p className="text-slate-600 mt-1">
-                  {me.church.name}의 문서, 전자결재, 사역 준비 현황을 한눈에 확인하세요.
+              <section className="workspace-banner">
+                <p className="flex items-center gap-2 text-sm"><Calendar size={16} />
+                  {new Date().toLocaleDateString("ko-KR", { dateStyle: "full" })}
                 </p>
-              </div>
+                <h1 className="text-2xl sm:text-3xl font-bold my-2">안녕하세요, <span className="inline-block max-w-full">{me.user.display_name}님</span></h1>
+                <p>{me.church.name} 사역 대시보드</p>
+              </section>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
+                  icon={<Send size={19} />}
                   label="결재 대기 문서"
                   value={dashboard.approvals.inbox_count}
                   accent="text-indigo-600"
                   onClick={() => setActiveNav("approvals")}
                 />
                 <StatCard
+                  icon={<FileText size={19} />}
                   label="내 문서"
                   value={dashboard.document_counts.mine}
                   accent="text-slate-900"
                   onClick={() => setActiveNav("my-docs")}
                 />
                 <StatCard
+                  icon={<FolderClosed size={19} />}
                   label="부서 문서"
                   value={dashboard.document_counts.department}
                   accent="text-emerald-700"
                   onClick={() => setActiveNav("dept-docs")}
                 />
                 <StatCard
+                  icon={<CheckSquare size={19} />}
                   label="완료된 결재"
                   value={dashboard.approvals.completed_count}
                   accent="text-sky-700"
@@ -1155,7 +1156,7 @@ export function App() {
                   </div>
                   {dashboard.recent_documents.length === 0 ? (
                     <p className="text-sm text-slate-500 py-6 text-center">
-                      아직 생성된 문서가 없습니다. 좌측 상단에서 새 문서를 만들어보세요.
+                      아직 생성된 문서가 없습니다.
                     </p>
                   ) : (
                     <ul className="divide-y divide-slate-100">
@@ -1266,11 +1267,11 @@ export function App() {
                   </h1>
                   {activeNav === "hwp" && (
                     <p className="text-sm text-slate-600 mt-1">
-                      <code>@rhwp/editor</code> (MIT, WASM) 지연 로딩 한글 웹편집기로 HWP/HWPX 열기·편집·자동 저장·PDF 출력을 지원합니다.
+                      HWP·HWPX 문서를 편집하거나 PDF로 저장하세요.
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={hwpUploadInputRef}
                     type="file"
@@ -1284,7 +1285,7 @@ export function App() {
                       className="px-3.5 py-2 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-4 h-4" />
-                      파일 열기 (업로드)
+                      파일 업로드
                     </button>
                   )}
                   <button
@@ -1313,7 +1314,7 @@ export function App() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="documents w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
                         <th className="py-2.5 pr-4">제목</th>
@@ -1326,7 +1327,7 @@ export function App() {
                     <tbody className="divide-y divide-slate-100">
                       {documents.map((doc) => (
                         <tr key={doc.id} className="hover:bg-slate-50">
-                          <td className="py-3 pr-4 font-medium">
+                          <td className="py-3 pr-4 font-medium break-all">
                             <button
                               onClick={() => void handleOpenDoc(doc.id)}
                               className="hover:text-indigo-600 text-left cursor-pointer"
@@ -1411,9 +1412,9 @@ export function App() {
             <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-xl font-bold">전자결재 (기존 eapproval 통합)</h1>
+                  <h1 className="text-xl font-bold">전자결재</h1>
                   <p className="text-sm text-slate-500 mt-1">
-                    기존 전자결재 데이터, 결재선, 첨부파일 및 권한 규칙을 그대로 유지하며 연동됩니다.
+                    결재 순서와 문서별 처리 상태를 확인하세요.
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -1427,7 +1428,7 @@ export function App() {
                     href={approvals.legacy_links.docs}
                     className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
                   >
-                    기존 전체 화면 열기
+                    전체 문서 보기
                   </a>
                 </div>
               </div>
@@ -1794,8 +1795,9 @@ export function App() {
           return (
             <button
               key={tab.key}
+              aria-current={active ? "page" : undefined}
               onClick={() => setActiveNav(tab.key)}
-              className={`flex flex-col items-center justify-center py-1 text-[11px] font-medium ${
+              className={`flex flex-col items-center justify-center py-1 text-xs font-medium ${
                 active ? "text-indigo-600" : "text-slate-500"
               }`}
             >
@@ -1823,11 +1825,13 @@ export function App() {
 }
 
 function StatCard({
+  icon,
   label,
   value,
   accent,
   onClick,
 }: {
+  icon: ReactNode;
   label: string;
   value: number;
   accent: string;
@@ -1836,9 +1840,9 @@ function StatCard({
   return (
     <button
       onClick={onClick}
-      className="bg-white rounded-2xl border border-slate-200 p-5 text-left hover:border-indigo-300 transition-colors cursor-pointer"
+      className="stat bg-white rounded-2xl border border-slate-200 p-4 text-left hover:border-indigo-300 transition-colors cursor-pointer"
     >
-      <div className="text-sm text-slate-500">{label}</div>
+      <div className="flex items-center gap-2 text-sm font-semibold"><span>{icon}</span>{label}</div>
       <div className={`text-3xl font-bold mt-2 ${accent}`}>{value}</div>
     </button>
   );
@@ -1856,7 +1860,7 @@ function ApprovalListCard({
   onAction?: (approvalId: number, action: "approve" | "reject") => Promise<void>;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 p-4">
+    <div className="approval-list rounded-xl border border-slate-200 p-4">
       <h3 className="font-semibold text-sm text-slate-800 mb-3">{title}</h3>
       {items.length === 0 ? (
         <p className="text-xs text-slate-400 py-4 text-center">문서가 없습니다.</p>

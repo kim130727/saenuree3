@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Building2, Lock, Mail, User, UserPlus } from "lucide-react";
+import { ArrowLeft, Lock, Mail, User } from "lucide-react";
 import { isStandaloneMode } from "../api/client";
 import { api, hosted } from "../eapproval/api";
 
@@ -56,7 +56,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome, member 
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
+    <div className="login-view min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
         <button
           onClick={onBackToHome}
@@ -67,9 +67,7 @@ export function LoginView({ churchName, onLogin, onSignup, onBackToHome, member 
         </button>
 
         <div className="flex items-center gap-3 mb-5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-            {mode === "login" ? <Building2 className="w-6 h-6" /> : <UserPlus className="w-6 h-6" />}
-          </div>
+          <img src="/saenuree3.jpg" width="52" height="52" alt="" />
           <div>
             <h1 className="text-xl font-bold text-slate-900">
               {mode === "login" ? member ? "회원 전자결재" : "Church Workspace" : "회원가입"}

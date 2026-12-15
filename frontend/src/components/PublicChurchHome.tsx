@@ -3,15 +3,16 @@ import { hosted } from "../eapproval/api";
 import DOMPurify from "dompurify";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  Building2,
-  Clock,
+  Archive,
+  ArrowUpRight,
+  BookOpen,
+  MapPin,
   ExternalLink,
-  FileText,
   Instagram,
   LogIn,
   Printer,
   Share2,
-  Sparkles,
+  Home,
   Type,
   Youtube,
 } from "lucide-react";
@@ -56,7 +57,7 @@ export function PublicChurchHome({
       })
       .catch(() => {
         setApiNotice(
-          "백엔드 API 서버에 아직 연결되지 않아 기본 안내 화면으로 표시 중입니다. (Cloudflare 환경변수 VITE_API_BASE_URL 설정 필요)"
+          "최신 소식을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
         );
         setHomeData({
           church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
@@ -113,67 +114,33 @@ export function PublicChurchHome({
     );
   }
 
+  const worship = homeData.sections.find(section => section.section_type === "WORSHIP_TIMES");
+  const latest = homeData.latest_bulletin;
+  const links = [
+    { key: "sns", label: "홈", icon: Home },
+    { key: "about", label: "교회 안내", icon: MapPin, detail: worship?.body.split("\n")[0] || "예배 시간과 위치" },
+    { key: "bulletin", label: "이번 주 주보", icon: BookOpen, detail: latest?.service_date || "전자주보 보기" },
+    { key: "archive", label: "이전 주보", icon: Archive, detail: "주보 모아보기" },
+  ] as const;
+  function navigate(key: typeof tab) {
+    if (key === "bulletin") setSelectedBulletin(latest);
+    setTab(key);
+    window.scrollTo(0, 0);
+  }
+
   const feedItems = (homeData.social.latest_feed || []).filter((item) =>
     snsFilter === "all" ? true : item.provider === snsFilter
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-20">
-      {/* 상단 공개 헤더 */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-          <button
-            onClick={() => setTab("sns")}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
-          >
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-900 leading-tight">{homeData.church.name}</div>
-              <div className="text-[11px] text-slate-500">교회 SNS · 전자주보</div>
-            </div>
-          </button>
-
-          <nav className="hidden sm:flex items-center gap-1.5 text-sm">
-            <button
-              onClick={() => setTab("sns")}
-              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
-                tab === "sns" ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              교회 SNS
-            </button>
-            <button
-              onClick={() => setTab("bulletin")}
-              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
-                tab === "bulletin"
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              이번 주 주보
-            </button>
-            <button
-              onClick={() => setTab("about")}
-              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
-                tab === "about" ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              교회 안내
-            </button>
-            <button
-              onClick={() => setTab("archive")}
-              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
-                tab === "archive"
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              이전 주보
-            </button>
+    <div className="church-home min-h-screen pb-20 md:pb-0">
+      <header className="sticky top-0 bg-white z-20 border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 min-h-20 flex items-center justify-between gap-3">
+          <button onClick={() => navigate("sns")} aria-label={homeData.church.name + " 홈"} className="church-wordmark" />
+          <nav className="hidden md:flex gap-6 lg:gap-10 mx-auto">
+            {links.map(({key,label}) => <button key={key} aria-current={tab === key ? "page" : undefined}
+              onClick={() => navigate(key)}>{label}</button>)}
           </nav>
-
           {hosted && <a className="text-sm font-bold text-indigo-700 whitespace-nowrap" href="/approvals/docs/">전자결재</a>}
           <button
             onClick={onEnterWorkspaceOrLogin}
@@ -185,7 +152,7 @@ export function PublicChurchHome({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         {apiNotice && (
           <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
             {apiNotice}
@@ -194,48 +161,42 @@ export function PublicChurchHome({
         {/* 첫 화면: 교회 SNS 최신 배포 기준 피드 */}
         {tab === "sns" && (
           <>
-            <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-800 text-white p-6 lg:p-8 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-200">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  최신 배포순 교회 SNS 피드
-                </div>
-                <h1 className="text-2xl lg:text-3xl font-bold">{homeData.church.name} 소식</h1>
-                <p className="text-sm text-slate-300">
-                  YouTube 설교 영상, Instagram 사역 소식, 이번 주 전자주보를 최신순으로 확인하세요.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {homeData.latest_bulletin && (
-                  <button
-                    onClick={() => setTab("bulletin")}
-                    className="px-4 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-sm hover:bg-indigo-50 cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <FileText className="w-4 h-4" />
-                    이번 주 전자주보
-                  </button>
-                )}
-                <button
-                  onClick={() => setTab("about")}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white font-semibold text-sm hover:bg-white/20 cursor-pointer"
-                >
-                  예배 시간 · 안내
+            <section className="meadow">
+              <div className="meadow-art" aria-hidden="true" />
+              <div className="relative">
+                <p className="motto">착한 양 · 착한 목자 · 착한 공동체</p>
+                <h1>하나님 나라의<br />복음 전수자로 살기</h1>
+                <p>다음세대를 세우고 지역사회를 섬기는 교회</p>
+                <button onClick={() => navigate("about")} className="welcome">
+                  교회 소개 <ArrowUpRight size={18} />
                 </button>
               </div>
             </section>
-
-            {/* SNS 채널 필터 바 */}
+            <div className="quick-links">
+              {links.map(link => link.key !== "sns" && (
+                <button key={link.key} onClick={() => navigate(link.key)}>
+                  <span><link.icon size={23}/></span>
+                  <div className="min-w-0">
+                    <strong>{link.label}</strong>
+                    <p className="truncate">{link.detail}</p>
+                  </div>
+                  <ArrowUpRight size={18} className="ml-auto shrink-0 text-slate-500"/>
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold">교회 소식</h2>
               <div className="flex items-center gap-2">
                 {(
                   [
-                    { key: "all", label: "전체 최신" },
+                    { key: "all", label: "전체" },
                     { key: "youtube", label: "YouTube" },
                     { key: "instagram", label: "Instagram" },
                   ] as const
                 ).map((pill) => (
                   <button
                     key={pill.key}
+                    aria-pressed={snsFilter === pill.key}
                     onClick={() => setSnsFilter(pill.key)}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                       snsFilter === pill.key
@@ -247,10 +208,6 @@ export function PublicChurchHome({
                   </button>
                 ))}
               </div>
-              <div className="text-xs text-slate-500 inline-flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                최신 배포순 정렬 ({feedItems.length}건)
-              </div>
             </div>
 
             {/* 통합 SNS 최신 피드 그리드 */}
@@ -259,16 +216,6 @@ export function PublicChurchHome({
                 <p className="text-base font-semibold text-slate-800">
                   아직 등록된 교회 SNS 게시물이 없습니다.
                 </p>
-                <p className="text-sm text-slate-500 max-w-md mx-auto">
-                  관리자 또는 사역자로 로그인한 뒤 <strong>전자주보 / 홈페이지 → Church Social</strong>에서
-                  공식 YouTube 설교 영상이나 Instagram 게시물 URL을 등록하면 이 첫 화면에 최신순으로 자동 게시됩니다.
-                </p>
-                <button
-                  onClick={onEnterWorkspaceOrLogin}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
-                >
-                  {isAuthenticated ? "SNS 게시물 등록하러 가기" : "사역자 로그인"}
-                </button>
               </section>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -393,7 +340,7 @@ export function PublicChurchHome({
                 )}
 
                 <div
-                  className={`prose max-w-none leading-relaxed ${largeText ? "text-xl" : "text-base"}`}
+                  className={`prose overflow-x-auto max-w-none leading-relaxed ${largeText ? "text-xl" : "text-base"}`}
                   dangerouslySetInnerHTML={{
                     __html: DOMPurify.sanitize(selectedBulletin.public_html),
                   }}
@@ -436,6 +383,7 @@ export function PublicChurchHome({
                       onClick={() => {
                         setSelectedBulletin(b);
                         setTab("bulletin");
+                        window.scrollTo(0, 0);
                       }}
                       className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
                     >
@@ -449,32 +397,20 @@ export function PublicChurchHome({
         )}
       </main>
 
-      {/* 모바일 하단 공개 메뉴 */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 py-2 text-xs font-medium">
-        <button
-          onClick={() => setTab("sns")}
-          className={tab === "sns" ? "text-indigo-600 font-bold" : "text-slate-500"}
-        >
-          교회 SNS
-        </button>
-        <button
-          onClick={() => setTab("bulletin")}
-          className={tab === "bulletin" ? "text-indigo-600 font-bold" : "text-slate-500"}
-        >
-          주보
-        </button>
-        <button
-          onClick={() => setTab("about")}
-          className={tab === "about" ? "text-indigo-600 font-bold" : "text-slate-500"}
-        >
-          안내
-        </button>
-        <button
-          onClick={onEnterWorkspaceOrLogin}
-          className="text-indigo-600 font-semibold"
-        >
-          {isAuthenticated ? "업무공간" : "로그인"}
-        </button>
+      <footer className="bg-white border-t border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 py-8 flex gap-4 items-center text-sm text-slate-600">
+          <img src="/saenuree3.jpg" width="56" height="56" alt="" />
+          <div>
+            <strong>기독교한국침례회 {homeData.church.name}</strong>
+            <address className="not-italic mt-1">대전광역시 유성구 지족로148번길 5-25 리치프라자 1층 · <a href="tel:0428260699">042-826-0699</a></address>
+          </div>
+        </div>
+      </footer>
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 py-2 text-xs">
+        {links.map(({key,label,icon: Icon}) => (
+          <button key={key} className="grid justify-items-center gap-1" aria-current={tab === key ? "page" : undefined}
+            onClick={() => navigate(key)}><Icon size={20}/>{label}</button>
+        ))}
       </nav>
     </div>
   );

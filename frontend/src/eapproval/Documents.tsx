@@ -52,11 +52,11 @@ export function Documents({ me, folder }: { me: Member; folder: keyof typeof box
           <Plus size={17} />새 결재 상신
         </a>
       </Header>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-indigo-700">
         <Search size={18} />
         <input
           className={input}
-          type="search"
+          type="search" aria-label="결재 문서 검색"
           placeholder="문서번호, 제목, 내용, 기안자 검색"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -70,7 +70,7 @@ export function Documents({ me, folder }: { me: Member; folder: keyof typeof box
       )}
       <div className="divide-y divide-slate-200">
         {items.map((d) => (
-          <a href={base + d.id + "/"} key={d.id} className="flex gap-3 items-center py-4 hover:bg-indigo-50">
+          <a href={base + d.id + "/"} key={d.id} className="flex gap-3 items-center py-4 px-2 rounded-lg hover:bg-indigo-50">
             <Tag value={d.status} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-semibold text-base">{d.title}</h2>
@@ -191,7 +191,7 @@ export function Editor({ doc }: { doc?: Detail }) {
             위원장을 선택하세요. 협의가 모두 끝나면 지정한 순서대로 결재합니다.
           </p>
           <input
-            type="search"
+            type="search" aria-label="결재 문서 검색"
             className={input}
             placeholder="위원장 이름 또는 아이디 검색"
             value={filter}

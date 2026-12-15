@@ -13,3 +13,141 @@
     font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 }
+
+/* 새누리3교회 — 주보의 들판, 종이, 어린양 문양 */
+@theme {
+  --color-forest: #166349;
+  --color-paper: #fff7eb;
+  --color-marigold: #f49a32;
+  --color-indigo-50: #eaf6ef;
+  --color-indigo-100: #d7efe1;
+  --color-indigo-200: #b3dfc6;
+  --color-indigo-300: #84bf9e;
+  --color-indigo-400: #459675;
+  --color-indigo-500: #207c59;
+  --color-indigo-600: var(--color-forest);
+  --color-indigo-700: #11553d;
+  --color-indigo-800: #0e4533;
+  --color-indigo-900: #103929;
+  --color-indigo-950: #08281e;
+  --color-slate-50: #f6f8f5;
+  --color-slate-100: #edf2ee;
+  --color-slate-200: #dfe7e1;
+  --color-slate-300: #c5d2ca;
+  --color-slate-500: #596d62;
+  --color-slate-600: #495d53;
+  --color-slate-700: #344b40;
+  --color-slate-800: #233b30;
+  --color-slate-900: #182e25;
+}
+@layer base {
+  body { font-family: Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif; letter-spacing: -.02em; }
+  h1,h2,h3 { letter-spacing: -.04em; word-break: keep-all; overflow-wrap: anywhere; }
+  button:enabled { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-forest); outline-offset: 3px; }
+}
+.church-home { background: #fafbf8; word-break: keep-all; overflow-wrap: anywhere; }
+.church-home button, .approval-nav a { min-height: 44px; }
+.church-home nav button { color: var(--color-slate-600); font-weight: 600; }
+.church-home nav button:is(:hover,[aria-current]) { color: var(--color-forest); }
+.church-home header nav [aria-current] { box-shadow: inset 0 -3px var(--color-marigold); }
+.church-home > nav { padding-bottom: max(.5rem,env(safe-area-inset-bottom)); }
+.church-home > nav [aria-current] { background: var(--color-indigo-50); border-radius: 12px; }
+/* 원본 905 × 1280 주보에서 상단 서명과 들판만 표시 */
+.church-wordmark {
+  width: 190px; aspect-ratio: 218 / 65;
+  background: white url(/bulletin.png) 92.1% 5.25% / 415.14% auto no-repeat;
+}
+.meadow {
+  isolation: isolate; position: relative; overflow: hidden;
+  border-radius: 26px; background: var(--color-paper);
+  padding: clamp(36px,4vw,60px) 6%; color: #355443;
+}
+.meadow-art {
+  position: absolute; z-index: -1; right: 0; bottom: 0;
+  width: 64%; aspect-ratio: 804 / 550;
+  background: url(/bulletin.png) 51.5% 68.9% / 112.56% auto no-repeat;
+  mask-image: linear-gradient(to right,transparent,black 42%);
+}
+.motto { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.motto::before { content: ""; width: 26px; height: 3px; background: var(--color-marigold); }
+.meadow h1 {
+  font: 700 clamp(36px,4.3vw,58px)/1.27 "Batang", "AppleMyungjo", "Noto Serif KR", serif;
+  margin: 18px 0 12px; color: #124f37; letter-spacing: -.065em;
+}
+.welcome {
+  display: inline-flex; align-items: center; gap: 16px; background: var(--color-forest);
+  color: white; border-radius: 24px; padding: 12px 22px; margin-top: 28px; font-weight: 600;
+}
+.welcome:hover { background: var(--color-indigo-800); }
+.quick-links {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); background: white;
+  padding: 22px 0; margin-bottom: 40px; border: 1px solid var(--color-slate-200); border-radius: 20px;
+}
+.quick-links button { display: flex; align-items: center; gap: 16px; text-align: left; padding: 0 8%; }
+.quick-links button + button { border-left: 1px solid var(--color-slate-200); }
+.quick-links span,.stat span {
+  display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px;
+  border-radius: 16px; color: var(--color-forest); background: var(--color-indigo-50);
+}
+.quick-links button:nth-child(2) span,.stat:first-child span { background: #fff2da; color: #a1550d; }
+.quick-links p { color: var(--color-slate-500); font-size: 14px; margin-top: 3px; }
+.quick-links button:hover strong { color: var(--color-forest); text-decoration: underline; }
+.login-view { background: radial-gradient(ellipse at top left,var(--color-paper),transparent 70%), #dfefe5; }
+.workspace-banner {
+  padding: 28px 32px; color: white; border-radius: 20px; overflow-wrap: anywhere;
+  background: linear-gradient(105deg,#104632 35%,#176149d9 62%,#17614955),
+    url(/bulletin.png) 51% 63% / 113% auto;
+}
+.workspace-banner p { color: #e7f5ed; }
+.workspace > nav [aria-current] { background: var(--color-indigo-50); border-radius: 10px; }
+.workspace aside nav [aria-current] { font-weight: 700; box-shadow: inset 3px 0 var(--color-forest); }
+.workspace main > section.bg-white, .stat, .quick-links, .login-view > div {
+  box-shadow: 0 5px 18px #20422d08;
+}
+.stat { font-variant-numeric: tabular-nums; }
+.stat span { width: 34px; height: 34px; border-radius: 11px; }
+.stat:hover { background: var(--color-indigo-50); }
+.approval-list h3 { color: var(--color-forest); padding-bottom: 12px; border-bottom: 2px solid var(--color-indigo-100); }
+.approval-list li { flex-wrap: wrap; overflow-wrap: anywhere; }
+.approval-nav { background: white; padding: 12px; border-radius: 16px; border: 1px solid var(--color-slate-200); }
+.documents th { background: var(--color-slate-50); white-space: nowrap; }
+.documents :is(th,td):first-child { padding-left: 12px; }
+.documents :is(th,td):last-child { padding-right: 12px; }
+.documents :is(a,button) { align-items: center; justify-content: center; min-height: 36px; min-width: 32px; }
+@media (max-width: 900px) {
+  .quick-links button { padding: 0 12px; gap: 10px; }
+  .church-wordmark { width: 154px; }
+}
+@media (max-width: 767px) {
+  .church-home header > div { min-height: 66px; gap: 6px; }
+  .church-home header .church-wordmark { width: min(43vw,160px); }
+  .church-home header button:last-child { padding: 8px; }
+  .meadow { padding: 30px 4% 60%; text-align: center; font-size: 14px; }
+  .motto { justify-content: center; font-size: 13px; }
+  .meadow h1 { font-size: clamp(28px,8.6vw,42px); }
+  .meadow-art { width: 100%; mask-image: linear-gradient(transparent,black 25%); }
+  .welcome { margin-top: 18px; padding: 8px 16px; }
+  .quick-links { padding: 0 16px; grid-template-columns: minmax(0,1fr); margin-bottom: 24px; }
+  .quick-links button { padding: 14px 0; gap: 14px; }
+  .quick-links button + button { border-left: none; border-top: 1px solid var(--color-slate-100); }
+  .workspace-banner { padding: 22px; }
+  .workspace-banner h1 { font-size: 21px; }
+  .workspace main > section.bg-white { padding: 16px; }
+  .workspace main :is(button,a), .approval-nav a { min-height: 44px; }
+  .stat { padding: 12px; }
+  .stat > div:first-child { flex-wrap: wrap; }
+  .documents, .documents tbody { display: block; }
+  .documents thead { position: absolute; clip-path: inset(50%); }
+  .documents tr { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+  .documents tr td:nth-child(n) { padding: 0; font-size: 13px; }
+  .documents tr td:first-child { width: 100%; font-weight: 700; font-size: 16px; }
+  .documents tr td:last-child { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .documents td:last-child :is(button,a) { min-width: 44px; margin: 0; }
+}
+@media (max-width: 374px) {
+  .documents tr td:last-child { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
+}
+@media print {
+  .church-home :is(header,nav,footer) { display: none; }
+}

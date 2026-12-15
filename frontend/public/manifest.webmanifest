@@ -1,11 +1,11 @@
 {
-  "name": "Church Workspace — 교회 통합 사역 플랫폼",
-  "short_name": "Church WS",
+  "name": "새누리3교회 — 사역 플랫폼",
+  "short_name": "새누리3교회",
   "description": "한국 교회 특화 통합 업무·문서·전자결재·예배 준비 플랫폼",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "theme_color": "#166349",
   "lang": "ko-KR",
   "icons": [
     {

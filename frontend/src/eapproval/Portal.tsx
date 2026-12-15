@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCheck, LogOut, PenLine } from "lucide-react";
+import { LogOut, PenLine } from "lucide-react";
 import { LoginView } from "../components/LoginView";
 import { accounts, api, base, boxes, errorText, type Member } from "./api";
 import { Banner, button, primary } from "./common";
@@ -78,7 +78,7 @@ export default function Portal() {
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center gap-3">
           <a href={base + "docs/"} className="inline-flex items-center gap-2 text-lg font-bold mr-auto">
-            <CheckCheck className="p-2 w-10 h-10 rounded-xl bg-indigo-600 text-white" />
+            <img src="/saenuree3.jpg" width="42" height="42" alt="" />
             새누리3교회 전자결재
           </a>
           <a className="text-slate-600" href="/">
@@ -95,7 +95,7 @@ export default function Portal() {
         </div>
       </header>
       <div className="max-w-6xl mx-auto px-4 py-5 md:py-8 grid md:grid-cols-[190px_minmax(0,1fr)] gap-5">
-        <nav className="flex flex-wrap gap-1.5 md:flex-col md:items-stretch self-start">
+        <nav className="approval-nav flex flex-wrap gap-1.5 md:flex-col md:items-stretch self-start">
           <a className={primary + " md:mb-3"} href={base + "new/"}>
             <PenLine size={16} />새 기안
           </a>
