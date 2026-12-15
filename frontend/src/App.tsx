@@ -37,6 +37,8 @@ import {
 } from "lucide-react";
 import { workspaceApi } from "./api/client";
 import { ApprovalSubmitModal } from "./components/ApprovalSubmitModal";
+import { ApprovalBoard } from "./approvals/ApprovalBoard";
+import { folders as approvalFolders, isPilot, labels, loadBoard, nameOf } from "./approvals/pilot";
 import { BulletinCmsWorkspace } from "./components/BulletinCmsWorkspace";
 import { ChurchDataWorkspace } from "./components/ChurchDataWorkspace";
 import { LoginView } from "./components/LoginView";
@@ -112,6 +114,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function App() {
+  const [approvalHash, setApprovalHash] = useState(location.hash);
+  const approvalRoute = location.hostname === "saenuree3.kim130727.workers.dev" && location.hash.startsWith("#approvals-");
   const standaloneEditorDocId = (() => {
     try {
       const raw = new URLSearchParams(window.location.search).get("editorDocId");
@@ -126,22 +130,39 @@ export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [viewMode, setViewMode] = useState<"public" | "login" | "workspace">(
-    standaloneEditorDocId || studioRoute() ? "workspace" : "public"
+    standaloneEditorDocId || studioRoute() || approvalRoute ? "workspace" : "public"
   );
   const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : "home");
+  const [activeNav, setActiveNav] = useState<NavKey>(approvalRoute ? "approvals" : studioRoute() ? "dev-studio" : "home");
   useEffect(() => {
+    const sync = () => {
+      setApprovalHash(location.hash);
+      if (location.hash.startsWith("#approvals-") && isPilot()) {
+        setActiveNav("approvals");
+        setViewMode("workspace");
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  useEffect(() => {
+    if (activeNav !== "approvals" && location.hash.startsWith("#approvals-") && isPilot()) {
+      history.replaceState(null, "", location.pathname + location.search);
+      setApprovalHash("");
+    }
     if (activeNav === "dev-studio" && !studioRoute()) {
       window.history.replaceState(null, "", "/dev-studio");
     } else if (activeNav !== "dev-studio" && studioRoute()) {
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", "/" + location.hash);
     }
   }, [activeNav]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [approvalUnavailable, setApprovalUnavailable] = useState(false);
   const [documents, setDocuments] = useState<OfficeDocumentItem[]>([]);
   const [approvals, setApprovals] = useState<{
     inbox: ApprovalSummaryItem[];
@@ -212,6 +233,24 @@ export function App() {
       workspaceApi.listStorageFolders(),
       workspaceApi.listNotifications(),
     ]);
+    if (isPilot() && activeNav === "home") {
+      try {
+        const board = await loadBoard(false);
+        setApprovalUnavailable(false);
+        const boxes = approvalFolders(board);
+        dashData.approvals = {
+          inbox_count: boxes.inbox.length, my_docs_count: boxes.mine.length, received_count: boxes.received.length,
+          completed_count: boxes.completed.length, rejected_count: boxes.rejected.length,
+          pending_items: boxes.inbox.map(d => ({
+            id: d.id, title: d.title, status: d.status, status_label: labels[d.status],
+            created_by: nameOf(d.author), updated_at: d.updated_at, legacy_url: "#approvals-" + d.id,
+          })),
+        };
+      } catch {
+        setApprovalUnavailable(true);
+        dashData.approvals = { inbox_count: 0, my_docs_count: 0, received_count: 0, completed_count: 0, rejected_count: 0, pending_items: [] };
+      }
+    }
     setDashboard(dashData);
     setApprovals(apprData);
     setFolders(folderData.folders);
@@ -1180,13 +1219,15 @@ export function App() {
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="font-bold text-lg text-slate-900">결재 대기 문서 (전자결재)</h2>
                     <a
-                      href="/approvals/new/"
+                      href={isPilot() ? "#approvals-new" : "/approvals/new/"}
                       className="text-sm text-indigo-600 hover:underline inline-flex items-center gap-1"
                     >
                       새 결재 기안 <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
-                  {dashboard.approvals.pending_items.length === 0 ? (
+                  {approvalUnavailable ? (
+                    <p role="alert" className="text-sm text-red-700">결재함을 불러오지 못했습니다. 전자결재에서 새로고침하세요.</p>
+                  ) : dashboard.approvals.pending_items.length === 0 ? (
                     <p className="text-sm text-slate-500 py-6 text-center">
                       현재 처리 대기 중인 결재 문서가 없습니다.
                     </p>
@@ -1365,7 +1406,8 @@ export function App() {
           )}
 
           {/* 전자결재 통합 화면 (기존 eapproval 연동) */}
-          {activeNav === "approvals" && approvals && (
+          {activeNav === "approvals" && isPilot() && <ApprovalBoard hash={approvalHash} />}
+          {activeNav === "approvals" && !isPilot() && approvals && (
             <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

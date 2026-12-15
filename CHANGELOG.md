@@ -5,6 +5,7 @@ All notable changes to Church Workspace will be documented in this file.
 ## [Unreleased]
 
 ### 2026-12-15
+- Cloudflare 공개 체험의 새 결재 상신 링크를 연결했다. 동시 협의, 순차 결재, 완료 후 수신, 반려 사유와 이력을 지원한다. 공개 체험은 제목과 기안 본문만 공유한다.
 - Cloudflare Workers에서 공개 체험 계정으로 Studio 업무를 공유하고 예약할 수 있다. 브라우저별로 참여자를 구분하고 Neon의 테스트 전용 스키마를 사용한다.
 - 설정 아래에 Church Dev Studio를 추가했다. 교회 관리자는 업무를 등록하고 성도는 개인 AI 도구 선택, 예약, 명세 내보내기, PR 주소 제출을 할 수 있다. Django의 devstudio 초기 마이그레이션이 필요하다.
 - 로그인 성공 후 GET 전용 회원 조회 뷰를 POST로 호출해 405 응답이 발생하던 문제를 수정했다.

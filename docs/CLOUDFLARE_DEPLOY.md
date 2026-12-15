@@ -1,5 +1,12 @@
 # Cloudflare Pages 배포 가이드 (`CLOUDFLARE_DEPLOY.md`)
 
+## 현재 Workers 공개 체험
+
+- [새 결재 상신](https://saenuree3.kim130727.workers.dev/#approvals-new)을 열어 체험 계정으로 로그인한다. 혼자 시험할 때는 결재자에서 본인 번호를 선택한다. 두 사람이 시험할 때는 상대방도 별도 브라우저에서 전자결재를 열고 상단에 나온 체험 번호를 알려 준다. 기안자는 참여자 새로고침을 눌러 해당 번호를 선택한다.
+- 기안자는 내 기안 문서에서, 처리자는 결재 대기에서 문서를 연다. 수신자는 승인 완료 후 수신/열람에서 확인한다. 다른 브라우저의 변경은 결재함 새로고침으로 확인한다. 참여자 목록은 최근 7일간 접속한 최대 100명과 본인이며 결재함은 진행 중인 문서를 우선해 최대 150건을 표시한다.
+- 가상 정보만 사용한다. 테스트용 계정의 로컬 데이터, 원본 문서 및 첨부파일은 다른 브라우저로 전송하지 않는다. 결재 제목과 본문은 선택한 참여자에게 공유된다.
+- 배포 대상은 `saenuree3` Worker다. 기존 Worker Secret `STUDIO_DATABASE_URL`을 유지하고 `--var STUDIO_MAIN_SHA:<검증한 main 커밋>`을 갱신한다. 아래의 별도 Django 서버 연결 예시는 이 체험 배포에 적용하지 않는다.
+
 ## 1. 아키텍처 구성 (초기 비용 \$0)
 - **프론트엔드 (Cloudflare Pages)**: `frontend/` 정적 빌드(`dist/`) 배포 — 첫 화면은 **교회 SNS 최신 배포순 피드**(`PublicChurchHome`), 로그인 시 내부 업무 공간(`Church Workspace`) 진입.
 - **백엔드 (기존 Django 서버 `backend/`)**: 로컬 스토리지(`LocalStorageAdapter`) 기본 사용, Google Drive는 추후 필요 시 `GOOGLE_DRIVE_ENABLED=true`로 활성화.
