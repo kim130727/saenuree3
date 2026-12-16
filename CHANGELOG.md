@@ -4,6 +4,11 @@ All notable changes to Church Workspace will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-16
+- **Church Members (`members` 앱, CHMS-01/02 MVP)**: 로그인 계정과 분리된 성도 교적(`Member`), 가정/세대(`Household`), 목장/교구(`ChurchGroup`), 부서 소속(`MemberDepartment`), 교적 이력(`MembershipHistory`), CSV/XLSX 스테이징 가져오기 및 중복·오류 검출 API(`/api/v1/members/...`)와 지연 로딩 UI(`MembersWorkspace`)를 추가했다.
+- **Church ERP (`erp` 앱, ERP-01~03 MVP)**: 회계연도(`FiscalYear`), 기금(`Fund`), 수입·지출 분리 예산(`BudgetCategory`/`BudgetItem`/`BudgetVersion`/`BudgetLine`), 매크로 비실행 Excel/CSV 스테이징 및 `#REF!` 수식 오류 검토(`BudgetImportBatch`), 지출결의·예산 예약·기존 전자결재 동기화(`ExpenseRequest`/`BudgetReservation` + `approvals.services` idempotent 훅), 부분/전액 지급 확인(`Payment`/`PaymentAllocation`), 수식 주입 방지 CSV 집행 보고서 API(`/api/v1/erp/...`)와 지연 로딩 UI(`ErpWorkspace`)를 추가했다. 운영 반영 전 `members`, `erp` 초기 마이그레이션(`0001_initial`)이 필요하다.
+- **보안 및 설정 강화**: 운영 `prod.py`에서 `SECRET_KEY` 및 `ALLOWED_HOSTS`/`RENDER_EXTERNAL_HOSTNAME` 미설정 시 `RuntimeError` 강제, 하드코딩된 EC2 IP/도메인 환경변수 분리, ONLYOFFICE 콜백 `urlparse` SSRF·리다이렉트 차단 및 타임스탬프 만료 검증 추가, 컨테이너 환경에 맞춘 `StreamHandler` 중심 로깅 정리, 미사용 레거시 `frontend/worker/` 파일 정리.
+
 ### 2026-12-15
 - 전자결재 진입을 업무 공간에 모았다. 기존 결재 주소에서 공통 로그인 또는 가입 후 원래 문서로 돌아가며 결재 메뉴에도 교회 로고와 색상을 적용한다.
 - Django 운영 환경에서 WhiteNoise로 회원·결재 화면과 관리자 화면의 정적 파일을 제공한다.

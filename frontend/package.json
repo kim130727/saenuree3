@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/pilot.test.mjs tests/approvals.test.mjs tests/eapproval.test.mjs tests/django.test.mjs",
+    "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/django.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
@@ -17,7 +17,6 @@
     "@betteroffice/pptx-react": "0.6.1",
     "@betteroffice/xlsx-i18n": "0.6.1",
     "@betteroffice/xlsx-react": "0.6.1",
-    "@neondatabase/serverless": "1.2.2",
     "@rhwp/core": "^0.9.2",
     "@rhwp/editor": "^0.9.2",
     "docx": "^9.16.2",

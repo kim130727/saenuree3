@@ -4,8 +4,11 @@ import hashlib
 import hmac
 import json
 import os
+import time
+import urllib.parse
 import urllib.request
 
+from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
@@ -24,14 +27,65 @@ ONLYOFFICE_DOC_TYPE_MAP = {
 }
 
 
+ONLYOFFICE_CALLBACK_DEFAULT_TTL_SECONDS = 60 * 60 * 8  # 8 hours
+
+
 def is_onlyoffice_configured() -> bool:
     return bool((os.getenv("ONLYOFFICE_SERVER_URL") or "").strip())
 
 
-def _sign_callback_token(doc_id: int, user_id: int) -> str:
-    secret = (os.getenv("ONLYOFFICE_JWT_SECRET") or os.getenv("SECRET_KEY") or "dev-onlyoffice-secret").encode("utf-8")
-    msg = f"{doc_id}:{user_id}".encode("utf-8")
-    return hmac.new(secret, msg, hashlib.sha256).hexdigest()
+def _callback_signing_secret() -> bytes:
+    secret = (os.getenv("ONLYOFFICE_JWT_SECRET") or settings.SECRET_KEY or "").strip()
+    return secret.encode("utf-8")
+
+
+def _callback_ttl_seconds() -> int:
+    raw = (os.getenv("ONLYOFFICE_CALLBACK_TTL_SECONDS") or "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return ONLYOFFICE_CALLBACK_DEFAULT_TTL_SECONDS
+
+
+def _sign_callback_token(doc_id: int, user_id: int, exp: int) -> str:
+    msg = f"{doc_id}:{user_id}:{exp}".encode("utf-8")
+    return hmac.new(_callback_signing_secret(), msg, hashlib.sha256).hexdigest()
+
+
+def _is_allowed_onlyoffice_url(download_url: str, server_url: str) -> bool:
+    try:
+        parsed_download = urllib.parse.urlparse(str(download_url).strip())
+        parsed_server = urllib.parse.urlparse(str(server_url).strip())
+    except ValueError:
+        return False
+
+    if parsed_server.scheme not in {"http", "https"} or not parsed_server.netloc:
+        return False
+    if parsed_download.scheme != parsed_server.scheme:
+        return False
+    if parsed_download.netloc.lower() != parsed_server.netloc.lower():
+        return False
+    if parsed_download.username is not None or parsed_download.password is not None:
+        return False
+
+    server_path = parsed_server.path.rstrip("/")
+    if server_path:
+        dl_path = parsed_download.path or ""
+        if dl_path != server_path and not dl_path.startswith(f"{server_path}/"):
+            return False
+    return True
+
+
+def _download_onlyoffice_bytes(download_url: str, server_url: str) -> bytes:
+    class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            resolved = urllib.parse.urljoin(req.full_url, newurl)
+            if not _is_allowed_onlyoffice_url(resolved, server_url):
+                raise ValueError("Cross-origin redirect blocked")
+            return super().redirect_request(req, fp, code, msg, headers, resolved)
+
+    opener = urllib.request.build_opener(_SameOriginRedirectHandler)
+    with opener.open(download_url, timeout=15) as resp:
+        return resp.read()
 
 
 @require_GET
@@ -61,7 +115,8 @@ def api_onlyoffice_config(request, doc_id: int):
     oo_doc_type, file_ext = mapping
     can_edit = can_edit_office_document(request.user, doc)
     base_url = (os.getenv("SITE_BASE_URL") or request.build_absolute_uri("/").rstrip("/")).rstrip("/")
-    cb_token = _sign_callback_token(doc.id, request.user.id)
+    cb_exp = int(time.time()) + _callback_ttl_seconds()
+    cb_token = _sign_callback_token(doc.id, request.user.id, cb_exp)
 
     config = {
         "documentType": oo_doc_type,
@@ -80,7 +135,7 @@ def api_onlyoffice_config(request, doc_id: int):
         "editorConfig": {
             "mode": "edit" if can_edit else "view",
             "lang": "ko",
-            "callbackUrl": f"{base_url}/api/v1/office/onlyoffice/{doc.id}/callback/?uid={request.user.id}&sig={cb_token}",
+            "callbackUrl": f"{base_url}/api/v1/office/onlyoffice/{doc.id}/callback/?uid={request.user.id}&exp={cb_exp}&sig={cb_token}",
             "user": {
                 "id": str(request.user.id),
                 "name": _user_display_name(request.user),
@@ -108,11 +163,16 @@ def api_onlyoffice_callback(request, doc_id: int):
         return JsonResponse({"error": 1, "detail": "ONLYOFFICE가 활성화되지 않았습니다."}, status=400)
 
     uid_raw = request.GET.get("uid") or ""
+    exp_raw = request.GET.get("exp") or ""
     sig = request.GET.get("sig") or ""
-    if not uid_raw.isdigit():
-        return JsonResponse({"error": 1, "detail": "유효하지 않은 사용자 식별자"}, status=403)
+    if not uid_raw.isdigit() or not exp_raw.isdigit():
+        return JsonResponse({"error": 1, "detail": "유효하지 않은 콜백 매개변수"}, status=403)
 
-    expected = _sign_callback_token(doc_id, int(uid_raw))
+    exp = int(exp_raw)
+    if exp < int(time.time()):
+        return JsonResponse({"error": 1, "detail": "콜백 서명이 만료되었습니다."}, status=403)
+
+    expected = _sign_callback_token(doc_id, int(uid_raw), exp)
     if not hmac.compare_digest(expected, sig):
         return JsonResponse({"error": 1, "detail": "콜백 서명 검증 실패"}, status=403)
 
@@ -124,17 +184,22 @@ def api_onlyoffice_callback(request, doc_id: int):
     status_code = payload.get("status")
     download_url = payload.get("url")
     if status_code in {2, 6} and download_url:
-        # 보안: 설정된 ONLYOFFICE_SERVER_URL 호스트에서 온 URL만 허용 (SSRF 방지)
+        # 보안: 설정된 ONLYOFFICE_SERVER_URL 호스트(scheme + netloc + 경로 접두사)에서 온 URL만 허용 (SSRF 방지)
         server_url = (os.getenv("ONLYOFFICE_SERVER_URL") or "").strip().rstrip("/")
-        if not str(download_url).startswith(server_url):
+        if not _is_allowed_onlyoffice_url(str(download_url), server_url):
             return JsonResponse({"error": 1, "detail": "허용되지 않은 다운로드 출처"}, status=403)
 
         doc = get_object_or_404(OfficeDocument, pk=doc_id, is_deleted=False)
         from django.contrib.auth import get_user_model
 
         actor = get_object_or_404(get_user_model(), pk=int(uid_raw))
-        with urllib.request.urlopen(download_url, timeout=15) as resp:
-            new_bytes = resp.read()
+        if not can_edit_office_document(actor, doc):
+            return JsonResponse({"error": 1, "detail": "문서 편집 권한이 없습니다."}, status=403)
+
+        try:
+            new_bytes = _download_onlyoffice_bytes(str(download_url), server_url)
+        except ValueError:
+            return JsonResponse({"error": 1, "detail": "허용되지 않은 리다이렉트 출처"}, status=403)
         update_office_document_content(
             user=actor,
             doc=doc,

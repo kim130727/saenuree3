@@ -102,3 +102,11 @@ PostgreSQL에서 생성한 새 업무 문서는 DatabaseStorageAdapter가 worksp
 ## ADR-016 — 업무 공간 인증 화면 통합 (2026-12-15)
 
 Worker와 Vite는 회원 로그인과 가입 주소의 GET 요청에 업무 공간 앱을 제공한다. 기존 Django POST와 결재 권한 확인은 유지한다. 인증 후 같은 사이트의 결재 및 회원 관련 경로만 복귀 대상으로 허용한다. Django 원본 서버에서 직접 접근할 경우 기존 양식을 유지하고 비로그인 상태에서는 결재 메뉴를 숨긴다.
+
+## ADR-017 — 교적관리(`members`)·재정 ERP(`erp`) 모듈형 모놀리스 확장 및 전자결재 연동 (2026-12-16)
+
+- 별도 ERP 서버(Frappe/ERPNext 등)를 초기 도입하지 않고 기존 Django 프로젝트에 `members`와 `erp` 앱을 추가해 `workspace.Church`, `workspace.Department`, `workspace.DepartmentMembership`, `workspace.AuditLog`를 그대로 재사용한다.
+- 교적 `members.Member`는 로그인 계정(`User`)과 분리하며 선택적으로만 1:1 연결한다. 부서 소속(`MemberDepartment`)은 로그인 업무 권한(`DepartmentMembership`)과 구분하고, 가족관계만으로 타인의 교적·상담·헌금 열람 권한을 부여하지 않는다.
+- 재정 `erp`는 예산 편성(`BudgetVersion`/`BudgetLine`)과 실제 지급(`Payment`/`PaymentAllocation`)을 분리한다. 확정된 예산 버전은 불변으로 보호하며, Excel/CSV 업로드는 매크로·수식을 실행하지 않는 스테이징 단계(`BudgetImportBatch`/`BudgetImportRow`)를 거쳐 수식 오류(`#REF!` 등)와 빈값/0원 구분을 보존한다.
+- 지출결의(`ExpenseRequest`) 상신 시 단일 트랜잭션에서 `BudgetLine` 행 잠금(`select_for_update`)으로 가용 예산을 검증하고 `BudgetReservation`을 생성한 뒤 기존 `approvals.services.create_document_with_lines_and_files()`를 호출한다. `approvals/services.py`의 승인·반려·회수·재기안 지점에 idempotent 동기화 훅을 두어 기존 `/approvals/` URL 경유 처리도 예약 해제 및 상태 동기화가 누락되지 않게 한다.
+- 결재 완료(`APPROVED`)는 지급 대기 상태이며, 재정부/관리자의 실제 지급 확인(`confirm_expense_payment`) 시에만 예약액을 집행 확정액으로 전환해 중복 차감을 방지한다. 프론트엔드의 `MembersWorkspace`와 `ErpWorkspace`는 `React.lazy`로 지연 로딩한다.

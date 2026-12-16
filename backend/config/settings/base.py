@@ -12,19 +12,23 @@ load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = "django-insecure-change-me"
 DEBUG = True
-ALLOWED_HOSTS: list[str] = [
-    '54.116.98.10',
-    'localhost',
-    '127.0.0.1',
-]
+
+
+def _csv_env(name: str, default: list[str] | None = None) -> list[str]:
+    raw = os.getenv(name)
+    if raw is None:
+        return list(default or [])
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+ALLOWED_HOSTS: list[str] = _csv_env("ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
 
 # Cloudflare Pages 등 외부 프론트엔드 도메인(쉼표 구분) 지원
 _extra_origins = [
-    o.strip().rstrip("/")
-    for o in os.getenv("FRONTEND_ORIGINS", "").split(",")
-    if o.strip()
+    o.rstrip("/")
+    for o in _csv_env("FRONTEND_ORIGINS") + _csv_env("CSRF_TRUSTED_ORIGINS")
 ]
-CSRF_TRUSTED_ORIGINS: list[str] = _extra_origins
+CSRF_TRUSTED_ORIGINS: list[str] = list(dict.fromkeys(_extra_origins))
 
 # 저장소 설정: Backblaze B2 환경변수가 설정되어 있으면 클라우드 저장소 자동 활성화
 # (단, manage.py test 실행 시에는 외부 네트워크 호출 방지를 위해 기본 비활성화)
@@ -47,6 +51,8 @@ INSTALLED_APPS = [
     "approvals",
     "workspace",
     "devstudio",
+    "members",
+    "erp",
 ]
 
 MIDDLEWARE = [
@@ -139,16 +145,13 @@ DEFAULT_FROM_EMAIL = f"새누리3교회 전자결재 <{EMAIL_HOST_USER}>"
 # 메일 링크 생성용 (request 없을 때 fallback)
 SITE_BASE_URL = os.getenv("SITE_BASE_URL", "http://127.0.0.1:8000")
 
-# 로깅설정
+# 로깅설정 (컨테이너 환경을 고려해 표준 출력 StreamHandler 중심으로 구성)
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'filters': {
         'require_debug_false': {
             '()': 'django.utils.log.RequireDebugFalse',
-        },
-        'require_debug_true': {
-            '()': 'django.utils.log.RequireDebugTrue',
         },
     },
     'formatters': {
@@ -164,8 +167,8 @@ LOGGING = {
     'handlers': {
         'console': {
             'level': 'INFO',
-            'filters': ['require_debug_true'],
             'class': 'logging.StreamHandler',
+            'formatter': 'standard',
         },
         'django.server': {
             'level': 'INFO',
@@ -176,15 +179,6 @@ LOGGING = {
             'level': 'ERROR',
             'filters': ['require_debug_false'],
             'class': 'django.utils.log.AdminEmailHandler'
-        },
-        'file': {
-            'level': 'INFO',
-            'filters': ['require_debug_false'],
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': BASE_DIR / 'logs/mysite.log',
-            'maxBytes': 1024*1024*5,  # 5 MB
-            'backupCount': 5,
-            'formatter': 'standard',
         },
     },
     'loggers': {

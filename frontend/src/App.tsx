@@ -34,6 +34,7 @@ import {
   Upload,
   Users,
   Video,
+  Wallet,
   X,
 } from "lucide-react";
 import { workspaceApi } from "./api/client";
@@ -47,6 +48,8 @@ import { TemplatesWorkspace } from "./components/TemplatesWorkspace";
 import { WorshipStudioWorkspace } from "./components/WorshipStudioWorkspace";
 
 const DevStudio = lazy(() => import("./devstudio/DevStudio"));
+const MembersWorkspace = lazy(() => import("./features/members/MembersWorkspace"));
+const ErpWorkspace = lazy(() => import("./features/erp/ErpWorkspace"));
 const studioRoute = () => /^\/dev-studio(\/admin)?\/?$/.test(window.location.pathname);
 
 const HwpEditorPanel = lazy(() => import("./components/HwpEditorPanel"));
@@ -81,6 +84,7 @@ type NavKey =
   | "data"
   | "calendar"
   | "members"
+  | "erp"
   | "settings"
   | "dev-studio";
 
@@ -107,7 +111,8 @@ const NAV_ITEMS: NavItem[] = [
   { key: "worship", label: "예배 준비", icon: <Music className="w-5 h-5" /> },
   { key: "data", label: "사역 데이터", icon: <BarChart3 className="w-5 h-5" /> },
   { key: "calendar", label: "일정", icon: <Calendar className="w-5 h-5" />, phaseBadge: "P8" },
-  { key: "members", label: "회원 및 조직", icon: <Users className="w-5 h-5" /> },
+  { key: "members", label: "교적 · 회원 및 조직", icon: <Users className="w-5 h-5" /> },
+  { key: "erp", label: "재정 · 예산 ERP", icon: <Wallet className="w-5 h-5" /> },
   { key: "settings", label: "저장소 설정", icon: <Settings className="w-5 h-5" /> },
   { key: "dev-studio", label: "Church Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
@@ -1477,40 +1482,18 @@ export function App() {
             </section>
           )}
 
-          {/* 회원 및 조직 */}
+          {/* 교적관리 · 회원 및 조직 (Church Members) */}
           {activeNav === "members" && (
-            <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h1 className="text-xl font-bold">회원 및 조직</h1>
-                <a href="/accounts/profiles/" className="text-sm text-indigo-600 hover:underline">
-                  기존 회원/교육 관리 화면 →
-                </a>
-              </div>
-              <div className="text-sm text-slate-600">
-                현재 로그인 계정: <strong>{me.user.display_name}</strong> ({me.user.username}) · 권한:{" "}
-                <strong>{me.user.roles.join(", ")}</strong>
-              </div>
-              <div className="pt-2">
-                <h2 className="font-semibold text-sm text-slate-700 mb-2">내 소속 부서</h2>
-                {me.user.departments.length === 0 ? (
-                  <p className="text-sm text-slate-500">배정된 부서가 없습니다. Django 관리자에서 부서를 배정할 수 있습니다.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {me.user.departments.map((d) => (
-                      <li
-                        key={d.department_id}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm"
-                      >
-                        <span className="font-medium">{d.department__name}</span>
-                        <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">
-                          {d.role}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </section>
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500">교적관리 모듈을 불러오는 중...</div>}>
+              <MembersWorkspace me={me} />
+            </Suspense>
+          )}
+
+          {/* 재정 · 예산 · 지출결의 (Church ERP) */}
+          {activeNav === "erp" && (
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500">재정 ERP 모듈을 불러오는 중...</div>}>
+              <ErpWorkspace />
+            </Suspense>
           )}
 
           {/* 설정 (Church Drive 연결 및 기본 폴더 지정) */}

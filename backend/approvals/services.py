@@ -17,6 +17,17 @@ def _active_roles():
     return [DocumentLine.Role.CONSULT, DocumentLine.Role.APPROVE]
 
 
+def _sync_erp_expense(doc: Document) -> None:
+    """
+    기존 결재 상태 전이 시 연동된 ERP 지출신청 및 예산 예약을 idempotent하게 동기화한다.
+    """
+    try:
+        from erp.services import sync_expense_from_approval_document
+    except ImportError:
+        return
+    sync_expense_from_approval_document(doc)
+
+
 def _pending_consult_lines(doc: Document):
     """
     아직 처리되지 않은 협의 라인 전체
@@ -198,6 +209,7 @@ def approve_or_consult(
     line.save(update_fields=["decision", "comment", "acted_at"])
 
     _recalculate_doc_status_and_order(doc)
+    _sync_erp_expense(doc)
 
     notify_on_line_approved(request=request, doc=doc, user=actor)
 
@@ -226,6 +238,7 @@ def reject(
 
     doc.status = Document.Status.REJECTED
     doc.save(update_fields=["status"])
+    _sync_erp_expense(doc)
 
     notify_on_rejected(
         request=request,
@@ -359,6 +372,7 @@ def withdraw_document(*, doc: Document, actor) -> Document:
     doc.status = Document.Status.DRAFT
     doc.current_line_order = 1
     doc.save(update_fields=["status", "current_line_order"])
+    _sync_erp_expense(doc)
     return doc
 
 
@@ -384,6 +398,7 @@ def redraft_document(*, doc: Document, actor, request=None) -> Document:
     else:
         doc.status = Document.Status.COMPLETED
         doc.save(update_fields=["status"])
+    _sync_erp_expense(doc)
 
     notify_on_submit(request=request, doc=doc, user=actor)
     return doc

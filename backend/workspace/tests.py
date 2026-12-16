@@ -676,6 +676,122 @@ class WorkspaceApiTests(TestCase):
             )
             self.assertEqual(bad_cb.status_code, 403)
 
+            # 정상 발급된 callbackUrl 추출 후 SSRF 우회 호스트 차단 검증 (403)
+            import time
+            import urllib.parse
+            from workspace.onlyoffice_views import _sign_callback_token
+
+            callback_url = cfg_on.json()["config"]["editorConfig"]["callbackUrl"]
+            parsed_cb = urllib.parse.urlparse(callback_url)
+            cb_path_with_query = f"{parsed_cb.path}?{parsed_cb.query}"
+            for ssrf_url in (
+                "https://onlyoffice.church.local.attacker.com/file.docx",
+                "http://onlyoffice.church.local/file.docx",
+                "https://onlyoffice.church.local@attacker.com/file.docx",
+            ):
+                ssrf_resp = self.client.post(
+                    cb_path_with_query,
+                    data=json.dumps({"status": 2, "url": ssrf_url}),
+                    content_type="application/json",
+                )
+                self.assertEqual(ssrf_resp.status_code, 403, f"SSRF URL should be blocked: {ssrf_url}")
+
+            # 만료된 콜백 서명 차단 (403)
+            expired_ts = int(time.time()) - 10
+            expired_sig = _sign_callback_token(doc_id, self.pastor.id, expired_ts)
+            expired_resp = self.client.post(
+                reverse("workspace:api_onlyoffice_callback", args=[doc_id])
+                + f"?uid={self.pastor.id}&exp={expired_ts}&sig={expired_sig}",
+                data=json.dumps({"status": 2, "url": "https://onlyoffice.church.local/file.docx"}),
+                content_type="application/json",
+            )
+            self.assertEqual(expired_resp.status_code, 403)
+
+            # 유효한 서명 + 허용된 출처 콜백 정상 저장 (200)
+            with patch(
+                "workspace.onlyoffice_views._download_onlyoffice_bytes",
+                return_value=b"PK\x03\x04updated-docx-bytes",
+            ) as mock_dl:
+                ok_cb = self.client.post(
+                    cb_path_with_query,
+                    data=json.dumps({"status": 2, "url": "https://onlyoffice.church.local/cache/file.docx"}),
+                    content_type="application/json",
+                )
+                self.assertEqual(ok_cb.status_code, 200)
+                self.assertEqual(ok_cb.json()["error"], 0)
+                mock_dl.assert_called_once()
+
+    def test_prod_settings_requires_secure_secret_key_and_stream_logging(self):
+        import os
+        import subprocess
+        import sys
+        from django.conf import settings as django_settings
+
+        # 1) base.py LOGGING에 컨테이너 부팅 오류를 유발하는 file 핸들러가 없어야 함
+        self.assertNotIn("file", django_settings.LOGGING["handlers"])
+        self.assertEqual(django_settings.LOGGING["handlers"]["console"]["class"], "logging.StreamHandler")
+
+        # 2) prod.py는 SECRET_KEY 미설정 또는 django-insecure- 값일 때 RuntimeError 발생
+        backend_dir = str(django_settings.BASE_DIR)
+        base_prod_env = {
+            **os.environ,
+            "DATABASE_URL": "postgresql://user:pass@localhost:5432/db",
+            "ALLOWED_HOSTS": "app.church.org",
+            "RENDER_EXTERNAL_HOSTNAME": "",
+            "EXTRA_ALLOWED_HOSTS": "",
+        }
+        for bad_secret in ("", "django-insecure-change-me"):
+            proc = subprocess.run(
+                [sys.executable, "-c", "import config.settings.prod"],
+                cwd=backend_dir,
+                env={**base_prod_env, "SECRET_KEY": bad_secret},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("RuntimeError", proc.stderr)
+
+        # 3) prod.py는 ALLOWED_HOSTS / RENDER_EXTERNAL_HOSTNAME 미설정 시 RuntimeError 발생
+        proc_no_hosts = subprocess.run(
+            [sys.executable, "-c", "import config.settings.prod"],
+            cwd=backend_dir,
+            env={**base_prod_env, "SECRET_KEY": "prod-super-secret-key", "ALLOWED_HOSTS": ""},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(proc_no_hosts.returncode, 0)
+        self.assertIn("RuntimeError", proc_no_hosts.stderr)
+
+        # 4) RENDER_EXTERNAL_HOSTNAME + CSRF_TRUSTED_ORIGINS 환경변수 기반 로드 검증
+        proc_ok = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import json, config.settings.prod as p; "
+                    "print(json.dumps({'hosts': p.ALLOWED_HOSTS, 'origins': p.CSRF_TRUSTED_ORIGINS}))"
+                ),
+            ],
+            cwd=backend_dir,
+            env={
+                **base_prod_env,
+                "SECRET_KEY": "prod-super-secret-key",
+                "ALLOWED_HOSTS": "",
+                "RENDER_EXTERNAL_HOSTNAME": "saenuree3.onrender.com",
+                "CSRF_TRUSTED_ORIGINS": "https://saenuree3.kim130727.workers.dev",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+        loaded = json.loads(proc_ok.stdout.strip())
+        self.assertEqual(loaded["hosts"], ["saenuree3.onrender.com"])
+        self.assertIn("https://saenuree3.kim130727.workers.dev", loaded["origins"])
+        self.assertIn("https://saenuree3.onrender.com", loaded["origins"])
+
     def test_social_link_publication_and_editing(self):
         endpoint = reverse("workspace:api_cms_social_posts")
 
