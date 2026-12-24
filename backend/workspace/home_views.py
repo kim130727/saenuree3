@@ -80,7 +80,7 @@ def _validate_social_url(provider: str, url: str) -> str:
 @require_GET
 def api_public_home(request):
     """
-    비로그인 방문자용 Church Home 공개 API.
+    비로그인 방문자용 Hanabok Home 공개 API.
     내부 문서·비공개 회의·결재 정보는 절대 포함하지 않는다.
     """
     church = get_or_create_default_church()

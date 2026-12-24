@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Upload, Users, X } from "lucide-react";
-import { apiRequest } from "../../api/client";
-import type { MeResponse } from "../../types/workspace";
+type ApiRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
+type MeResponse = { user: { display_name: string; roles: string[] } | null };
 
 interface MemberItem {
   id: number;
@@ -79,7 +79,7 @@ function getCsrfToken(): string {
   return match ? decodeURIComponent(match[2]) : "";
 }
 
-export default function MembersWorkspace({ me }: { me: MeResponse }) {
+export default function MembersWorkspace({ me, apiRequest }: { me: MeResponse; apiRequest: ApiRequest }) {
   const [data, setData] = useState<MembersListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -295,7 +295,7 @@ export default function MembersWorkspace({ me }: { me: MeResponse }) {
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-indigo-600" />
             <div>
-              <h1 className="text-xl font-bold">교적관리 · 회원 및 조직 (Church Members)</h1>
+              <h1 className="text-xl font-bold">교적관리 · 회원 및 조직 (Hanabok Members)</h1>
               <p className="text-xs text-slate-500">
                 현재 로그인: {me.user?.display_name ?? "-"} ({me.user?.roles.join(", ") ?? "-"})
               </p>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DocxEditor, type DocxEditorRef } from "@betteroffice/docx-react";
 import "@betteroffice/docx-react/styles.css";
 import { Loader2 } from "lucide-react";
-import { workspaceApi } from "../api/client";
+import { useOfficeStorage } from "../adapters/office/storage";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
@@ -42,6 +42,7 @@ export default function DocxEditorPanel({
   onClose,
 }: DocxEditorPanelProps) {
   const editorApiRef = useRef<DocxEditorRef | null>(null);
+  const workspaceApi = useOfficeStorage();
   const [commands, setCommands] = useState<ChurchOfficeCommandAdapter | null>(null);
 
   const [docBytes, setDocBytes] = useState<Uint8Array | null>(null);

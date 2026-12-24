@@ -1,4 +1,4 @@
-# Church Social — SNS 통합 (`SOCIAL_INTEGRATION.md`)
+# Hanabok Social — SNS 통합 (`SOCIAL_INTEGRATION.md`)
 
 ## 1. 지원 채널 및 공식 API 원칙
 - **YouTube**: YouTube Data API v3 및 공식 IFrame Embed(`https://www.youtube-nocookie.com/embed/<id>`) 사용. 홈페이지를 열 때마다 외부 API를 호출하지 않고 DB(`SocialPostReference`) 캐시 기반으로 표시하며, 영상을 무단 다운로드/재배포하지 않는다.

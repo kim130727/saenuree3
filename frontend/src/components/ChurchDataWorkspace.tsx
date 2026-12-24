@@ -125,7 +125,7 @@ export function ChurchDataWorkspace({ churchName }: ChurchDataWorkspaceProps) {
           <div>
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-indigo-600" />
-              Church Data — 사역 통계 및 연간 보고서 자동 생성
+              Hanabok Data — 사역 통계 및 연간 보고서 자동 생성
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               공식 통계 정책: 기본값은 최종 승인(APPROVED)된 데이터만 집계합니다.

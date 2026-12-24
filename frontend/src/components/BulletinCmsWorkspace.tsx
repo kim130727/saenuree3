@@ -186,7 +186,7 @@ export function BulletinCmsWorkspace({
           <div>
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Newspaper className="w-5 h-5 text-indigo-600" />
-              Church Bulletin & Home CMS
+              Hanabok Bulletin & Home CMS
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               초안(DRAFT) 저장만으로 공개되지 않으며, 명시적 발행(PUBLISHED) 시 공개 홈페이지·전자주보·알림에 반영됩니다.
@@ -316,7 +316,7 @@ export function BulletinCmsWorkspace({
           <div>
             <h2 className="font-bold text-lg flex items-center gap-2">
               <Share2 className="w-5 h-5 text-emerald-800" />
-              Church Social — YouTube · Instagram 공식 콘텐츠 ({socialPosts.length})
+              Hanabok Social — YouTube · Instagram 공식 콘텐츠 ({socialPosts.length})
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               현재 공개 CMS 섹션 {sectionsCount}개 · SNS 콘텐츠 {socialPosts.length}개가 홈페이지에 연결되어 있습니다.

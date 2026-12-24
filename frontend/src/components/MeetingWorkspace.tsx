@@ -69,7 +69,7 @@ export function MeetingWorkspace({
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Video className="w-5 h-5 text-indigo-600" />
-            Church Meeting — 네이버 웨일온 온라인 화상회의
+            Hanabok Meeting — 네이버 웨일온 온라인 화상회의
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             비공개 회의 링크는 로그인한 권한자(부서 소속)에게만 표시되며 공개 홈페이지에 노출되지 않습니다.

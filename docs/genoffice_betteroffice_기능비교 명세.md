@@ -1,6 +1,6 @@
 # GenOffice vs BetterOffice 기능 비교 명세
 
-새누리3교회 Church Office 적용을 위한 비교 자료입니다. 기존 CSV의 22개 항목을 그대로 정리했습니다.
+새누리3교회 Hanabok Office 적용을 위한 비교 자료입니다. 기존 CSV의 22개 항목을 그대로 정리했습니다.
 
 ## 참고 저장소
 
@@ -11,7 +11,7 @@
 
 ## 아키텍처
 
-| 기능명 | GenOffice | BetterOffice | Church Office 적용 방향 | 검증 상태 |
+| 기능명 | GenOffice | BetterOffice | Hanabok Office 적용 방향 | 검증 상태 |
 | --- | --- | --- | --- | --- |
 | 제품 성격 | 완성형 오피스 | 오피스 엔진·SDK·편집기 | BetterOffice 기반, GenOffice 기능 참고 | 앞선 비교표 기준·실행 검증 미완료 |
 | 핵심 기술 | TypeScript + Rust 일부 | Rust + WASM | Rust + WASM 엔진, React UI | 앞선 비교표 기준·실행 검증 미완료 |
@@ -27,7 +27,7 @@
 
 ## 파일 형식
 
-| 기능명 | GenOffice | BetterOffice | Church Office 적용 방향 | 검증 상태 |
+| 기능명 | GenOffice | BetterOffice | Hanabok Office 적용 방향 | 검증 상태 |
 | --- | --- | --- | --- | --- |
 | 워드 DOCX | 지원 | 지원 | BetterOffice | 앞선 비교표 기준·실행 검증 미완료 |
 | 엑셀 XLSX | 지원 | 지원 | BetterOffice | 앞선 비교표 기준·실행 검증 미완료 |
@@ -41,7 +41,7 @@
 | 구형 DOC·XLS·PPT 변환 | 지원 | 미확인 | 추후 추가 | 앞선 비교표 기준·실행 검증 미완료 |
 | ODF 파일 변환 | 지원 | 미확인 | 추후 추가 | 앞선 비교표 기준·실행 검증 미완료 |
 
-## Church Office 적용 및 검증 기록 (2026-12-14)
+## Hanabok Office 적용 및 검증 기록 (2026-12-14)
 
 | 형식 | 공통 리본에서 제공하는 주요 기능 | Chrome에서 실행한 편집과 저장 결과 |
 | --- | --- | --- |

@@ -225,7 +225,7 @@ export function TemplatesWorkspace({
           <div>
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <LayoutTemplate className="w-5 h-5 text-indigo-600" />
-              Church Forms — 문서 템플릿 및 동적 입력폼
+              Hanabok Forms — 문서 템플릿 및 동적 입력폼
             </h1>
             <p className="text-sm text-slate-600 mt-1">
               Template First · Data First: 입력값은 DB에 저장되고 <strong>HWP 누름틀 · DOCX Content Control · XLSX Named Range · PPTX 플레이스홀더</strong>에 자동 바인딩됩니다.

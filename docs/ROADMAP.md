@@ -11,8 +11,8 @@
 | **Phase 4** | 전자결재 연동 | **완료** | 오피스/템플릿→`eapproval` 상신, 기본 결재선, 상신 시점 해시/스냅샷 불변 고정, 상태 동기화, 승인/반려 UI, 시나리오 B·E 검증 |
 | **Phase 5** | 통합 오피스 확장 | **완료** | 지연 로딩 DOCX(`docx`/`mammoth`)·PPTX(`jszip`/`pptxgenjs`)·XLSX(`exceljs`)·PDF(`pdf-lib`) 브라우저 편집/열람 + 선택적 ONLYOFFICE 어댑터(HMAC/SSRF 검증) |
 | **Phase 6** | Worship Studio | **완료** | `Sermon`/`WorshipService` 모델·API, 설교 아카이브, 예배 순서·찬양 관리, `PptxGenJS` 예배 PPTX 자동 생성 (실시간 송출 제외) |
-| **Phase 7** | Church Data | **완료** | 승인 데이터(`APPROVED`) 기준 부서별·월별 사역 통계, CSV/XLSX/PPTX 연간 사역보고서 자동 생성, 시나리오 D 검증 |
-| **Phase 8** | Church AI 및 MCP | **완료** | 선택적 AI 활성화(`CHURCH_AI_ENABLED=false` 기본), PII 자동 마스킹(`pii_masker.py`), 권한 검증·고권한 차단 교회 전용 MCP 도구 API |
+| **Phase 7** | Hanabok Data | **완료** | 승인 데이터(`APPROVED`) 기준 부서별·월별 사역 통계, CSV/XLSX/PPTX 연간 사역보고서 자동 생성, 시나리오 D 검증 |
+| **Phase 8** | Hanabok AI 및 MCP | **완료** | 선택적 AI 활성화(`CHURCH_AI_ENABLED=false` 기본), PII 자동 마스킹(`pii_masker.py`), 권한 검증·고권한 차단 교회 전용 MCP 도구 API |
 | **Phase 9** | 모바일 및 운영 안정화 | **완료** | PWA(`manifest.webmanifest`, API 비캐시 `sw.js`), 모바일 하단 탭 UX, 백업 스크립트(`scripts/backup_eapproval.ps1`), 운영 매뉴얼(`docs/OPERATIONS_MANUAL.md`) |
 | **v1.1 확장** | 전자주보·홈페이지·웨일온·공동체·알림 | **완료** | `Bulletin`(DOMPurify/QR), `PublicChurchHome`+경량 CMS+YouTube/Instagram, `WhaleOnProviderAdapter` 화상회의, 통합 `Notification` |
 

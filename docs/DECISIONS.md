@@ -33,7 +33,7 @@
 - **상태**: 채택됨 (Accepted)
 - **결정**: ONLYOFFICE DocumentServer(AGPL v3)는 초기 미설치·어댑터 대안으로만 유지하고, OpenLP(GPL v3+)는 소스 코드를 일절 복제하지 않고 예배 자료 개념 참고에만 사용한다.
 
-## ADR-006: Church Office — BetterOffice Rust/WASM Engine + GenOffice UI Hybrid 전략 채택
+## ADR-006: Hanabok Office — BetterOffice Rust/WASM Engine + GenOffice UI Hybrid 전략 채택
 - **날짜**: 2026-12-13
 - **상태**: 채택됨 (Accepted)
 - **맥락**: GenOffice 전체(Electron + Rust 사이드카)를 웹으로 포팅하는 비용과 유지보수 부담이 크며, DOCX/XLSX/PPTX의 브라우저 내 무손실 편집 품질을 확보해야 한다.
@@ -49,14 +49,14 @@
 - psycopg? ?? ???? ??? TLS ??? ????. ???? ???? ??? ??? ? ?? URL ????? ?? ? ??? ??.
 - ?? DB? ???? ?? ??? ?? ? ?? ??? `DB_ENGINE=sqlite3`?? ????. `manage.py test`? SQLite ??? DB? ????. ??? ??? ?? ?? ? ?? ??? ????.
 
-## ADR-008 — Church Office의 문서별 편집 세션과 명령 상태 (2026-12-14)
+## ADR-008 — Hanabok Office의 문서별 편집 세션과 명령 상태 (2026-12-14)
 
 - BetterOffice 0.6.1의 공식 React 편집기와 동적 로딩을 유지한다. Vite 개발 서버에서는 상대 경로로 연결된 Worker 파일을 찾을 수 있도록 세 엔진과 React 패키지를 사전 번들링에서 제외한다.
 - 형식별 리본 명령은 SDK의 CommandArgs 타입으로 검사한다. 공통 어댑터는 getState로 명령 가능 여부를 확인하고 subscribe로 상태를 갱신한다. 읽기 전용은 편집기와 리본, 저장 함수에서 각각 제한한다.
 - 내부 탭의 OOXML 편집기는 탭을 닫을 때까지 유지한다. 탭 수에 따라 메모리 사용량이 늘어난다. 직접 저장한 버전의 응답은 편집기를 다시 열지 않고 반영한다. 외부 버전 변경은 기존처럼 다시 읽는다.
 - 현재 편집본 다운로드는 편집기에서 직렬화한 사본을 제공한다. 원본 다운로드는 기존 저장소에서 읽는다. 저장은 기존 ETag 검사와 권한 체계를 사용한다.
 
-## ADR-009 — Church Dev Studio의 직접 실행 방식 (2026-12-15)
+## ADR-009 — Hanabok Dev Studio의 직접 실행 방식 (2026-12-15)
 
 - 기존 Django 세션과 workspace의 is_workspace_admin을 사용한다. 공동 예약의 기준은 Django DB이며 프론트엔드 단독 모드에서는 예약을 제공하지 않는다.
 - DevTask는 공개 업무를 관리하고 DevRun은 예약 당시 명세, 기준 커밋, 참여자, 도구, 만료 시각과 PR 주소를 기록한다. 별도 Runner가 없는 단계이므로 예약과 실행 기록을 한 행으로 관리한다. 트랜잭션 및 조건부 유일 제약으로 중복을 차단한다. 제출 후 해당 업무는 재예약할 수 없고 참여자는 다른 업무를 예약할 수 있다.

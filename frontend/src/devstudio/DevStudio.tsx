@@ -137,7 +137,7 @@ export default function DevStudio() {
     <section className="space-y-5 text-sm text-slate-700">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Code2 className="text-indigo-600" />Church Dev Studio</h1>
+          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Code2 className="text-indigo-600" />Hanabok Dev Studio</h1>
           <p className="mt-1">교회 플랫폼 개발에 참여하고 작업 결과를 공유하세요.</p>
         </div>
         {board?.admin && <button className={button} onClick={() => switchMode(!manage)}>{admin ? "성도 화면" : "업무 관리"}</button>}

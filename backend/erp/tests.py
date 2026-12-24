@@ -231,6 +231,7 @@ class ChurchErpTests(TestCase):
 
         # 3) 기존 결재 서비스로 반려 시 예약 자동 해제 -> 가용액 1,000,000원 복원
         doc = ApprovalDocument.objects.get(pk=doc_id)
+        self.assertTrue(doc.content.startswith("[Hanabok ERP 지출결의] #"))
         reject(doc=doc, actor=self.approver, comment="증빙 보완 요청")
         bal_after_reject = get_budget_line_balances(bl)
         self.assertEqual(bal_after_reject["reserved_amount"], 0)

@@ -1,0 +1,5 @@
+{
+  "office": { "name": "하나복오피스", "version": "0.1.0" },
+  "approval-erp": { "name": "하나복전자결재&ERP", "version": "0.1.0", "members": "0.1.0" },
+  "members": { "name": "하나복교적", "version": "0.1.0" }
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Plus, Upload, Wallet } from "lucide-react";
-import { apiRequest } from "../../api/client";
+type ApiRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 interface BudgetVersionItem {
   id: number;
@@ -63,7 +63,7 @@ function fmtWon(val: number | null | undefined): string {
   return `${val.toLocaleString("ko-KR")}원`;
 }
 
-export default function ErpWorkspace() {
+export default function ErpWorkspace({ apiRequest }: { apiRequest: ApiRequest }) {
   const [budgets, setBudgets] = useState<BudgetsResponse | null>(null);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [selectedVersionId, setSelectedVersionId] = useState<number | null>(null);
@@ -271,7 +271,7 @@ export default function ErpWorkspace() {
           <div className="flex items-center gap-2">
             <Wallet className="w-5 h-5 text-indigo-600" />
             <div>
-              <h1 className="text-xl font-bold">재정 · 예산 · 지출결의 (Church ERP)</h1>
+              <h1 className="text-xl font-bold">재정 · 예산 · 지출결의 (Hanabok ERP)</h1>
               <p className="text-xs text-slate-500">
                 예산 편성·예약·집행 통제 및 기존 전자결재 연동 (초안/확정 버전 엄격 분리)
               </p>

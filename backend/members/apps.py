@@ -4,4 +4,4 @@ from django.apps import AppConfig
 class MembersConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "members"
-    verbose_name = "교적관리 (Church Members)"
+    verbose_name = "교적관리 (Hanabok Members)"

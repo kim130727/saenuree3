@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { workspaceApi } from "../api/client";
+import { useOfficeStorage } from "../adapters/office/storage";
 import type { OfficeDocumentItem } from "../types/workspace";
 
 type Binary = ArrayBuffer | Uint8Array;
@@ -20,6 +20,7 @@ export function useOfficeFile(
   serialize: () => Promise<Binary | null | undefined>,
   onUpdated: (doc: OfficeDocumentItem) => void,
 ) {
+  const workspaceApi = useOfficeStorage();
   const [message, setMessage] = useState("편집기 준비 중...");
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);

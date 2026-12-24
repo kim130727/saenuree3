@@ -16,7 +16,7 @@ from .permissions import get_user_department_ids, is_workspace_admin
 
 def _analytics_queryset(request):
     """
-    Phase 7 Church Data 정책:
+    Phase 7 Hanabok Data 정책:
     - 기본값은 공식 통계 정책에 따라 승인된 데이터(APPROVED)만 집계 (only_approved=true)
     - 사용자가 명시적으로 only_approved=false 요청 시 본인/부서 임시저장 포함 조회 가능
     """
@@ -145,5 +145,5 @@ def api_church_data_export_csv(request):
         "\ufeff" + buf.getvalue(),
         content_type="text/csv; charset=utf-8",
     )
-    response["Content-Disposition"] = 'attachment; filename="church_ministry_report.csv"'
+    response["Content-Disposition"] = 'attachment; filename="hanabok_ministry_report.csv"'
     return response

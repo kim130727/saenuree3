@@ -1,5 +1,5 @@
 /**
- * Church Office — 공통 편집 명령 계층 (Command Adapter)
+ * Hanabok Office — 공통 편집 명령 계층 (Command Adapter)
  * BetterOffice(DOCX/XLSX/PPTX) 및 rhwp(HWP/HWPX)의 내부 데이터 구조와
  * 상위 UI(리본 메뉴, 툴바, AI 사이드바)를 분리한다.
  */

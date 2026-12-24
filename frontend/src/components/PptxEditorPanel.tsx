@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PptxEditor, type PptxAsyncEditorApi } from "@betteroffice/pptx-react";
 import { resolveMetricCompatFace } from "@betteroffice/fonts";
 import { Loader2 } from "lucide-react";
-import { workspaceApi } from "../api/client";
+import { useOfficeStorage } from "../adapters/office/storage";
 import {
   createBetterOfficeCommandAdapter,
   type ChurchOfficeCommandAdapter,
@@ -42,6 +42,7 @@ export default function PptxEditorPanel({
   onClose,
 }: PptxEditorPanelProps) {
   const editorApiRef = useRef<PptxAsyncEditorApi | null>(null);
+  const workspaceApi = useOfficeStorage();
   const [commands, setCommands] = useState<ChurchOfficeCommandAdapter | null>(null);
 
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);

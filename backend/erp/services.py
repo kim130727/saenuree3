@@ -212,7 +212,7 @@ def submit_expense_request(
 
     # 기존 전자결재 서비스 재사용 (협의·순차 결재·수신 규칙 보존)
     content_lines = [
-        f"[Church ERP 지출결의] #{expense.id}",
+        f"[Hanabok ERP 지출결의] #{expense.id}",
         f"회계연도: {expense.fiscal_year.year}년 ({expense.budget_version.title})",
         f"신청 총액: {expense.total_amount:,}원",
         "",

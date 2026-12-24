@@ -54,7 +54,7 @@ urlpatterns = [
         approval_views.api_submit_document_approval,
         name="api_submit_document_approval",
     ),
-    # Phase 3: Church Forms (템플릿 및 구조화 제출 데이터)
+    # Phase 3: Hanabok Forms (템플릿 및 구조화 제출 데이터)
     path("templates/", template_views.api_templates, name="api_templates"),
     path(
         "templates/<int:template_id>/versions/",
@@ -75,10 +75,10 @@ urlpatterns = [
     # Phase 6: Worship Studio (설교 및 예배 준비, 실시간 송출 제외)
     path("worship/sermons/", worship_views.api_sermons, name="api_sermons"),
     path("worship/services/", worship_views.api_worship_services, name="api_worship_services"),
-    # Phase 7: Church Data (사역 통계 및 CSV 내보내기)
+    # Phase 7: Hanabok Data (사역 통계 및 CSV 내보내기)
     path("data/analytics/", analytics_views.api_church_data_analytics, name="api_data_analytics"),
     path("data/export.csv", analytics_views.api_church_data_export_csv, name="api_data_export_csv"),
-    # Phase 8: Church AI & MCP (권한 검사 및 PII 마스킹 적용)
+    # Phase 8: Hanabok AI & MCP (권한 검사 및 PII 마스킹 적용)
     path("mcp/tools/", mcp_views.api_mcp_tools, name="api_mcp_tools"),
     path("mcp/call/", mcp_views.api_mcp_call, name="api_mcp_call"),
     # Phase 5: ONLYOFFICE DocumentServer 선택적 어댑터 API (AGPL 소스 비결합)

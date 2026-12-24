@@ -485,7 +485,7 @@ class WorshipService(models.Model):
 
 
 class Bulletin(models.Model):
-    """v1.1 Church Bulletin — 한글 기반 HTML 전자주보"""
+    """v1.1 Hanabok Bulletin — 한글 기반 HTML 전자주보"""
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "초안"
@@ -548,7 +548,7 @@ class Bulletin(models.Model):
 
 
 class HomePageSection(models.Model):
-    """v1.1 Church Home — 경량 CMS 섹션"""
+    """v1.1 Hanabok Home — 경량 CMS 섹션"""
 
     class SectionType(models.TextChoices):
         HERO = "HERO", "대표 배너"
@@ -580,7 +580,7 @@ class HomePageSection(models.Model):
 
 
 class SocialAccount(models.Model):
-    """v1.1 Church Social — 공식 SNS 채널 설정 (토큰 비노출)"""
+    """v1.1 Hanabok Social — 공식 SNS 채널 설정 (토큰 비노출)"""
 
     class Provider(models.TextChoices):
         YOUTUBE = "youtube", "YouTube"
@@ -606,7 +606,7 @@ class SocialAccount(models.Model):
 
 
 class SocialPostReference(models.Model):
-    """v1.1 Church Social — 공식 YouTube/Instagram 공개 콘텐츠 캐시 참조"""
+    """v1.1 Hanabok Social — 공식 YouTube/Instagram 공개 콘텐츠 캐시 참조"""
 
     church = models.ForeignKey(Church, on_delete=models.CASCADE, related_name="social_posts")
     account = models.ForeignKey(
@@ -632,7 +632,7 @@ class SocialPostReference(models.Model):
 
 
 class MeetingRoom(models.Model):
-    """v1.1 Church Meeting — 부서/개인 전용 화상회의실 (네이버 웨일온 등)"""
+    """v1.1 Hanabok Meeting — 부서/개인 전용 화상회의실 (네이버 웨일온 등)"""
 
     class Provider(models.TextChoices):
         WHALEON = "whaleon", "네이버 웨일온"
@@ -661,7 +661,7 @@ class MeetingRoom(models.Model):
 
 
 class Meeting(models.Model):
-    """v1.1 Church Meeting — 온라인 회의 일정·안건·자료·회의록 연동"""
+    """v1.1 Hanabok Meeting — 온라인 회의 일정·안건·자료·회의록 연동"""
 
     class MeetingType(models.TextChoices):
         PASTORAL = "PASTORAL", "교역자 회의"

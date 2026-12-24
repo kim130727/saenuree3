@@ -37,7 +37,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { workspaceApi } from "./api/client";
+import { apiRequest, workspaceApi } from "./api/client";
 import { ApprovalSubmitModal } from "./components/ApprovalSubmitModal";
 import { BulletinCmsWorkspace } from "./components/BulletinCmsWorkspace";
 import { ChurchDataWorkspace } from "./components/ChurchDataWorkspace";
@@ -114,7 +114,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: "members", label: "교적 · 회원 및 조직", icon: <Users className="w-5 h-5" /> },
   { key: "erp", label: "재정 · 예산 ERP", icon: <Wallet className="w-5 h-5" /> },
   { key: "settings", label: "저장소 설정", icon: <Settings className="w-5 h-5" /> },
-  { key: "dev-studio", label: "Church Dev Studio", icon: <Code2 className="w-5 h-5" /> },
+  { key: "dev-studio", label: "Hanabok Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
 
 function workspaceEntry() {
@@ -281,7 +281,7 @@ export function App() {
   // 전용 편집 탭에서 브라우저 탭 제목을 문서 제목으로 동기화
   useEffect(() => {
     if (standaloneEditorDocId && openedDoc) {
-      document.title = `${openedDoc.doc.title} — Church Workspace`;
+      document.title = `${openedDoc.doc.title} — Hanabok Workspace`;
     }
   }, [standaloneEditorDocId, openedDoc?.doc.title]);
 
@@ -525,7 +525,7 @@ export function App() {
   if (loadingAuth || (entry.auth && me?.authenticated && location.pathname.startsWith("/accounts/"))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-lg">
-        Church Workspace 불러오는 중...
+        Hanabok Workspace 불러오는 중...
       </div>
     );
   }
@@ -872,7 +872,7 @@ export function App() {
       <div className="h-dvh w-screen overflow-hidden bg-white text-slate-900 flex flex-col">
         <header className="h-9 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-3 shrink-0 z-20">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-bold text-indigo-700 text-xs shrink-0">Church Office</span>
+            <span className="font-bold text-indigo-700 text-xs shrink-0">Hanabok Office</span>
             <span className="text-slate-300">|</span>
             <span className="text-xs font-semibold text-slate-800 truncate">
               {openedDoc ? openedDoc.doc.title : "문서 불러오는 중..."}
@@ -1482,27 +1482,27 @@ export function App() {
             </section>
           )}
 
-          {/* 교적관리 · 회원 및 조직 (Church Members) */}
+          {/* 교적관리 · 회원 및 조직 (Hanabok Members) */}
           {activeNav === "members" && (
             <Suspense fallback={<div className="p-6 text-sm text-slate-500">교적관리 모듈을 불러오는 중...</div>}>
-              <MembersWorkspace me={me} />
+              <MembersWorkspace apiRequest={apiRequest} me={me} />
             </Suspense>
           )}
 
-          {/* 재정 · 예산 · 지출결의 (Church ERP) */}
+          {/* 재정 · 예산 · 지출결의 (Hanabok ERP) */}
           {activeNav === "erp" && (
             <Suspense fallback={<div className="p-6 text-sm text-slate-500">재정 ERP 모듈을 불러오는 중...</div>}>
-              <ErpWorkspace />
+              <ErpWorkspace apiRequest={apiRequest} />
             </Suspense>
           )}
 
-          {/* 설정 (Church Drive 연결 및 기본 폴더 지정) */}
+          {/* 설정 (Hanabok Drive 연결 및 기본 폴더 지정) */}
           {activeNav === "settings" && (
             <div className="space-y-6">
               <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
                 <div className="flex items-center gap-2">
                   <HardDrive className="w-5 h-5 text-indigo-600" />
-                  <h1 className="text-xl font-bold">Church Drive 및 저장소 설정</h1>
+                  <h1 className="text-xl font-bold">Hanabok Drive 및 저장소 설정</h1>
                 </div>
                 <p className="text-sm text-slate-600">
                   최소 권한 스코프(<code>drive.file</code>) 원칙에 따라 개인 계정과 교회 공식 저장소를 분리 관리합니다.
@@ -1522,7 +1522,7 @@ export function App() {
                       type="email"
                       value={driveEmail}
                       onChange={(e) => setDriveEmail(e.target.value)}
-                      placeholder="pastor@church.org"
+                      placeholder="pastor@example.org"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                     />
                   </div>
@@ -1601,7 +1601,7 @@ export function App() {
             </div>
           )}
 
-          {/* 문서 템플릿 (Phase 3 — Church Forms) */}
+          {/* 문서 템플릿 (Phase 3 — Hanabok Forms) */}
           {activeNav === "templates" && (
             <TemplatesWorkspace
               departments={me.user.departments}
@@ -1641,11 +1641,11 @@ export function App() {
             <WorshipStudioWorkspace mode={activeNav} churchName={me.church.name} />
           )}
 
-          {/* Church Data (Phase 7 — 사역 데이터 통계 및 연간 보고서) */}
+          {/* Hanabok Data (Phase 7 — 사역 데이터 통계 및 연간 보고서) */}
           {activeNav === "data" && <ChurchDataWorkspace churchName={me.church.name} />}
 
           {activeNav === "dev-studio" && (
-            <Suspense fallback={<p>Church Dev Studio 불러오는 중…</p>}>
+            <Suspense fallback={<p>Hanabok Dev Studio 불러오는 중…</p>}>
               <DevStudio />
             </Suspense>
           )}
@@ -1671,7 +1671,7 @@ export function App() {
         <div className="fixed inset-0 z-40 h-dvh w-screen overflow-hidden bg-white text-slate-900 flex flex-col">
           <header className="h-9 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-              <span className="font-bold text-indigo-700 text-xs shrink-0 mr-1">Church Office</span>
+              <span className="font-bold text-indigo-700 text-xs shrink-0 mr-1">Hanabok Office</span>
               {openTabs.map((tab) => {
                 const isActive = tab.doc.id === activeTabId;
                 return (

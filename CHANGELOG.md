@@ -1,12 +1,14 @@
 # Changelog
 
-All notable changes to Church Workspace will be documented in this file.
+All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- Office, ERP, Design, Community를 포함한 제품명을 Hanabok으로 통일했습니다.
+
 ### 2026-12-16
-- **Church Members (`members` 앱, CHMS-01/02 MVP)**: 로그인 계정과 분리된 성도 교적(`Member`), 가정/세대(`Household`), 목장/교구(`ChurchGroup`), 부서 소속(`MemberDepartment`), 교적 이력(`MembershipHistory`), CSV/XLSX 스테이징 가져오기 및 중복·오류 검출 API(`/api/v1/members/...`)와 지연 로딩 UI(`MembersWorkspace`)를 추가했다.
-- **Church ERP (`erp` 앱, ERP-01~03 MVP)**: 회계연도(`FiscalYear`), 기금(`Fund`), 수입·지출 분리 예산(`BudgetCategory`/`BudgetItem`/`BudgetVersion`/`BudgetLine`), 매크로 비실행 Excel/CSV 스테이징 및 `#REF!` 수식 오류 검토(`BudgetImportBatch`), 지출결의·예산 예약·기존 전자결재 동기화(`ExpenseRequest`/`BudgetReservation` + `approvals.services` idempotent 훅), 부분/전액 지급 확인(`Payment`/`PaymentAllocation`), 수식 주입 방지 CSV 집행 보고서 API(`/api/v1/erp/...`)와 지연 로딩 UI(`ErpWorkspace`)를 추가했다. 운영 반영 전 `members`, `erp` 초기 마이그레이션(`0001_initial`)이 필요하다.
+- **Hanabok Members (`members` 앱, CHMS-01/02 MVP)**: 로그인 계정과 분리된 성도 교적(`Member`), 가정/세대(`Household`), 목장/교구(`ChurchGroup`), 부서 소속(`MemberDepartment`), 교적 이력(`MembershipHistory`), CSV/XLSX 스테이징 가져오기 및 중복·오류 검출 API(`/api/v1/members/...`)와 지연 로딩 UI(`MembersWorkspace`)를 추가했다.
+- **Hanabok ERP (`erp` 앱, ERP-01~03 MVP)**: 회계연도(`FiscalYear`), 기금(`Fund`), 수입·지출 분리 예산(`BudgetCategory`/`BudgetItem`/`BudgetVersion`/`BudgetLine`), 매크로 비실행 Excel/CSV 스테이징 및 `#REF!` 수식 오류 검토(`BudgetImportBatch`), 지출결의·예산 예약·기존 전자결재 동기화(`ExpenseRequest`/`BudgetReservation` + `approvals.services` idempotent 훅), 부분/전액 지급 확인(`Payment`/`PaymentAllocation`), 수식 주입 방지 CSV 집행 보고서 API(`/api/v1/erp/...`)와 지연 로딩 UI(`ErpWorkspace`)를 추가했다. 운영 반영 전 `members`, `erp` 초기 마이그레이션(`0001_initial`)이 필요하다.
 - **보안 및 설정 강화**: 운영 `prod.py`에서 `SECRET_KEY` 및 `ALLOWED_HOSTS`/`RENDER_EXTERNAL_HOSTNAME` 미설정 시 `RuntimeError` 강제, 하드코딩된 EC2 IP/도메인 환경변수 분리, ONLYOFFICE 콜백 `urlparse` SSRF·리다이렉트 차단 및 타임스탬프 만료 검증 추가, 컨테이너 환경에 맞춘 `StreamHandler` 중심 로깅 정리, 미사용 레거시 `frontend/worker/` 파일 정리.
 
 ### 2026-12-15
@@ -21,11 +23,11 @@ All notable changes to Church Workspace will be documented in this file.
 - 회원 전자결재에서 서버 로그인, 회원 검색·프로필·비밀번호 변경, CHAIR 임명·해제, 협의·순차 결재·수신, 첨부파일과 ZIP 다운로드, 회수·수정·재상신, CSV 내보내기를 지원한다. 기존 공개 체험 계정과 회원 문서의 권한을 분리했다.
 - Cloudflare 공개 체험의 새 결재 상신 링크를 연결했다. 동시 협의, 순차 결재, 완료 후 수신, 반려 사유와 이력을 지원한다. 공개 체험은 제목과 기안 본문만 공유한다.
 - Cloudflare Workers에서 공개 체험 계정으로 Studio 업무를 공유하고 예약할 수 있다. 브라우저별로 참여자를 구분하고 Neon의 테스트 전용 스키마를 사용한다.
-- 설정 아래에 Church Dev Studio를 추가했다. 교회 관리자는 업무를 등록하고 성도는 개인 AI 도구 선택, 예약, 명세 내보내기, PR 주소 제출을 할 수 있다. Django의 devstudio 초기 마이그레이션이 필요하다.
+- 설정 아래에 Hanabok Dev Studio를 추가했다. 교회 관리자는 업무를 등록하고 성도는 개인 AI 도구 선택, 예약, 명세 내보내기, PR 주소 제출을 할 수 있다. Django의 devstudio 초기 마이그레이션이 필요하다.
 - 로그인 성공 후 GET 전용 회원 조회 뷰를 POST로 호출해 405 응답이 발생하던 문제를 수정했다.
 
 ### 2026-12-14
-- Church Office의 DOCX·XLSX·PPTX 편집기에 한국어 언어팩, 형식별 리본과 명령 검색, 현재 편집본 다운로드를 추가했다. 저장과 내부 탭 전환 중 편집 세션을 유지하며 개발 서버의 WASM 작업 파일 로딩 오류를 수정했다.
+- Hanabok Office의 DOCX·XLSX·PPTX 편집기에 한국어 언어팩, 형식별 리본과 명령 검색, 현재 편집본 다운로드를 추가했다. 저장과 내부 탭 전환 중 편집 세션을 유지하며 개발 서버의 WASM 작업 파일 로딩 오류를 수정했다.
 - Django?? Neon PostgreSQL? `DATABASE_URL`? TLS ??? ????. ?? ?? PostgreSQL ??? SQLite ???? ???? ?? ?? ???? ?? DB?? ????.
 
 ### Added — Phase 0 (2026-12-13)
@@ -41,7 +43,7 @@ All notable changes to Church Workspace will be documented in this file.
 
 ### Added — Phase 1 (2026-12-13)
 - Django `workspace` 앱 추가 (조직/부서/권한, Storage Adapter, 로컬 테스트 저장소, Google Drive 연결 메타데이터, 오피스 문서 메타데이터, 기존 전자결재 요약 API)
-- React + TypeScript + Vite + Tailwind 기반 Church Workspace 반응형 UI 기초 구축
+- React + TypeScript + Vite + Tailwind 기반 Hanabok Workspace 반응형 UI 기초 구축
 
 ### Added — Phase 2 (2026-12-13)
 - 바이너리 문서 업로드(`POST /api/v1/documents/upload/`), 바이너리 조회/저장(`GET/PUT /api/v1/documents/<id>/content/`) 및 ETag 충돌 감지 API 추가
@@ -61,10 +63,10 @@ All notable changes to Church Workspace will be documented in this file.
 ### Added — Phase 5, 6, 7 (2026-12-13)
 - **Phase 5 (통합 오피스 확장)**: `exceljs` 기반 지연 로딩 `SpreadsheetPanel`(XLSX 열기·편집·저장), `pdf-lib` 기반 지연 로딩 `PdfPreviewPanel`(PDF 열람·쪽수 검사) 구현
 - **Phase 6 (Worship Studio)**: `Sermon`, `WorshipService` 모델(`0003` 마이그레이션) 및 REST API, `WorshipStudioWorkspace` UI, `PptxGenJS` 지연 로딩 예배/설교 PPTX 자동 생성 구현 (실시간 송출 제외 원칙 준수)
-- **Phase 7 (Church Data)**: 공식 승인(`APPROVED`) 데이터 기준 사역 통계 API(`analytics_views.py`), CSV 내보내기, `ChurchDataWorkspace` 대시보드 및 `ExcelJS`/`PptxGenJS` 연간 사역보고서 자동 생성 구현
+- **Phase 7 (Hanabok Data)**: 공식 승인(`APPROVED`) 데이터 기준 사역 통계 API(`analytics_views.py`), CSV 내보내기, `ChurchDataWorkspace` 대시보드 및 `ExcelJS`/`PptxGenJS` 연간 사역보고서 자동 생성 구현
 
 ### Added — Phase 8 & Phase 9 (2026-12-13)
-- **Phase 8 (Church AI & MCP)**: 개인정보/민감정보 자동 마스킹(`pii_masker.py`), 권한 검증 및 고권한 결재 자율 실행 차단 가드레일이 적용된 교회 전용 MCP 도구 API(`/api/v1/mcp/tools/`, `/api/v1/mcp/call/`) 구현
+- **Phase 8 (Hanabok AI & MCP)**: 개인정보/민감정보 자동 마스킹(`pii_masker.py`), 권한 검증 및 고권한 결재 자율 실행 차단 가드레일이 적용된 교회 전용 MCP 도구 API(`/api/v1/mcp/tools/`, `/api/v1/mcp/call/`) 구현
 - **Phase 9 (모바일 PWA 및 운영 안정화)**: PWA 매니페스트(`manifest.webmanifest`)·API 비캐시 Service Worker(`sw.js`)·모바일 하단 빠른 내비게이션, 읽기 전용 백업 스크립트(`scripts/backup_eapproval.ps1`), 운영 매뉴얼(`docs/OPERATIONS_MANUAL.md`) 작성
 
 ### Added — Phase 5 Expansion (2026-12-13)
@@ -72,10 +74,10 @@ All notable changes to Church Workspace will be documented in this file.
 - 선택적 `ONLYOFFICE DocumentServer` 어댑터(`onlyoffice_views.py`, `OnlyOfficePanel.tsx`) 추가 — AGPL 소스 비결합, `ONLYOFFICE_SERVER_URL` 설정 시 활성화, HMAC 서명 및 SSRF 출처 검증 적용
 
 ### Added — v1.1 Expansion (2026-12-13)
-- **Church Bulletin**: `Bulletin` 모델(`0004` 마이그레이션), 발행 워크플로우(`DRAFT`→`PUBLISHED`/`SCHEDULED`), 서버 정제+클라이언트 `DOMPurify` 이중 XSS 방어, 큰 글씨 보기, `qrcode.react` QR코드 공유, 공개 전자주보 아카이브(`/api/v1/public/bulletins/...`)
-- **Church Home & Social**: `HomePageSection`, `SocialAccount`, `SocialPostReference` 경량 CMS 및 공식 YouTube(`youtube-nocookie.com`)·Instagram 링크 검증(비공식 스크래핑 금지), 비로그인 공개 홈페이지(`PublicChurchHome`)와 내부 업무 공간 완전 분리
-- **Church Meeting (네이버 웨일온)**: `MeetingRoom`, `Meeting`, `WhaleOnProviderAdapter`(공식 HTTPS 도메인 검증 및 미지원 API 정직 표기), 부서 권한 격리 및 `회의록` 템플릿/전자결재 연동
-- **Church Community & Notifications**: `행사·교육 신청서` 템플릿 재사용, `Notification`·`NotificationPreference` 통합 알림 및 상단 알림 배지
+- **Hanabok Bulletin**: `Bulletin` 모델(`0004` 마이그레이션), 발행 워크플로우(`DRAFT`→`PUBLISHED`/`SCHEDULED`), 서버 정제+클라이언트 `DOMPurify` 이중 XSS 방어, 큰 글씨 보기, `qrcode.react` QR코드 공유, 공개 전자주보 아카이브(`/api/v1/public/bulletins/...`)
+- **Hanabok Home & Social**: `HomePageSection`, `SocialAccount`, `SocialPostReference` 경량 CMS 및 공식 YouTube(`youtube-nocookie.com`)·Instagram 링크 검증(비공식 스크래핑 금지), 비로그인 공개 홈페이지(`PublicChurchHome`)와 내부 업무 공간 완전 분리
+- **Hanabok Meeting (네이버 웨일온)**: `MeetingRoom`, `Meeting`, `WhaleOnProviderAdapter`(공식 HTTPS 도메인 검증 및 미지원 API 정직 표기), 부서 권한 격리 및 `회의록` 템플릿/전자결재 연동
+- **Hanabok Community & Notifications**: `행사·교육 신청서` 템플릿 재사용, `Notification`·`NotificationPreference` 통합 알림 및 상단 알림 배지
 - **문서 확장**: 7개 신규 v1.1 설계 문서 작성 및 11개 추가 오픈소스 참조(총 34개) `docs/OPEN_SOURCE_REFERENCES.md` 반영
 
 ### Changed — BetterOffice WASM Engine + GenOffice UI Hybrid (2026-12-13)

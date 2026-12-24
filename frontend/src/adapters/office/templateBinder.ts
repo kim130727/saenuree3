@@ -1,5 +1,5 @@
 /**
- * Church Office — 다중 문서 형식 템플릿 데이터 바인딩 엔진 (Phase 5)
+ * Hanabok Office — 다중 문서 형식 템플릿 데이터 바인딩 엔진 (Phase 5)
  *
  * 지원 바인딩 대상:
  * - HWP/HWPX: 누름틀 (`hwp_field`) -> `@rhwp/editor` hwpctrl PutFieldText 연동

@@ -1,4 +1,4 @@
-# Church AI 및 MCP 아키텍처 (`MCP_ARCHITECTURE.md`)
+# Hanabok AI 및 MCP 아키텍처 (`MCP_ARCHITECTURE.md`)
 
 ## 1. 선택적 활성화 원칙
 - AI 기능 없이도 문서 작성, 저장, 템플릿, 전자결재 등 모든 핵심 업무가 100% 동작해야 한다.

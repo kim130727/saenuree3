@@ -1,16 +1,16 @@
-# Church Workspace — 교적관리·ERP·전자결재 통합 구축 기획서
+# Hanabok Workspace — 교적관리·ERP·전자결재 통합 구축 기획서
 
 - 대상: [kim130727/saenuree3](https://github.com/kim130727/saenuree3)
 - 작성일: 2026-12-16 | 버전: v1.0 (검토안)
 - 권장 저장 위치: `docs/CHURCH_ERP_CHMS_PLAN.md`
-- 범위: Church Members, Church ERP, Church Approval 연동 및 2027년 예산 이관
+- 범위: Hanabok Members, Hanabok ERP, Hanabok Approval 연동 및 2027년 예산 이관
 - 상태: 개발 제안. 운영 반영 및 예산 확정은 별도 승인 필요.
 
 > 이 문서는 내부 검토용이다. 공개 저장소에 커밋할 때는 실제 예산 금액, 사례비, 거래처, 개인 식별정보를 제거한 개발 명세만 사용한다. 원본 엑셀은 운영 관리자에게만 제공한다.
 
 ## 1. 목적 및 핵심 결정
 
-기존 Church Workspace에 교적과 재정 운영 기능을 추가하여 성도·조직·예산·전자결재·지급·회계·보고를 연결한다. 별도 ERP 서버의 초기 도입은 보류하고 기존 Django 모듈형 모놀리스를 확장한다. 회계 기능의 정확성은 기존 오직 ERP와 병행 검증하며, 필요 시 ERPNext API 연동을 재평가한다.
+기존 Hanabok Workspace에 교적과 재정 운영 기능을 추가하여 성도·조직·예산·전자결재·지급·회계·보고를 연결한다. 별도 ERP 서버의 초기 도입은 보류하고 기존 Django 모듈형 모놀리스를 확장한다. 회계 기능의 정확성은 기존 오직 ERP와 병행 검증하며, 필요 시 ERPNext API 연동을 재평가한다.
 
 - 기존 전자결재 및 오피스 기능을 파괴적으로 변경하지 않는다.
 - Template First, Data First, Document Fidelity First 원칙을 유지한다.
@@ -36,9 +36,9 @@
 
 ```mermaid
 flowchart TD
- A[Church Workspace 공통 UI] --> B[Church Members]
- A --> C[Church ERP]
- A --> D[Church Approval]
+ A[Hanabok Workspace 공통 UI] --> B[Hanabok Members]
+ A --> C[Hanabok ERP]
+ A --> D[Hanabok Approval]
  A --> E[Office / Forms / Drive]
  B --> F[공통 조직 및 인증 권한]
  C --> F
@@ -67,7 +67,7 @@ flowchart TD
 
 도입 전 각 저장소의 정확한 커밋, LICENSE, 의존성, 보안 상태, 재사용 대상 파일을 `docs/OPEN_SOURCE_REFERENCES.md`에 기록한다. 외부 저장소 전체 복제를 금지한다. 이번 기획서에서 외부 소스의 직접 이식 가능성은 검증하지 않았다.
 
-## 4. Church Members (교적관리)
+## 4. Hanabok Members (교적관리)
 
 ### 4.1 기능 및 화면
 
@@ -106,7 +106,7 @@ flowchart TD
 
 기존 DepartmentMembership은 로그인 계정의 업무 권한을 의미하므로 MemberDepartment와 구분한다. 권한 부여는 검증된 User 연결 및 관리자 승인에 의해서만 이루어진다.
 
-## 5. Church ERP (재정 및 운영관리)
+## 5. Hanabok ERP (재정 및 운영관리)
 
 ### 5.1 메뉴 구성
 

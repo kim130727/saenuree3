@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "build:office": "tsc -b && vite build --config vite.office.ts",
     "dev": "vite",
     "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/django.test.mjs",
     "build": "tsc -b && vite build",

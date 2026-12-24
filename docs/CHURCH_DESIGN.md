@@ -1,4 +1,4 @@
-# 새누리3교회 화면 디자인
+# Hanabok Design — 새누리3교회 화면 디자인
 
 공통 스타일은 `frontend/src/index.css`에 둔다. 주보와 로고 원본은 `logo/`에 보관하고 웹에서는 `frontend/public/bulletin.png`와 `saenuree3.jpg`를 사용한다. 주보의 손글씨 로고와 들판은 CSS 배경으로 영역을 지정했다. 새 주보를 발행할 때 이 파일은 그대로 유지한다. 디자인 원본을 교체할 때만 905×1280 기준의 배경 위치와 비율을 다시 확인한다.
 

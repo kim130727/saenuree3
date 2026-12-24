@@ -1,4 +1,4 @@
-# Church Dev Studio — 성도 참여형 멀티 AI 개발 스튜디오
+# Hanabok Dev Studio — 성도 참여형 멀티 AI 개발 스튜디오
 
 - 버전: v0.1 기획안 | 2026-12-15
 - 대상: [새누리3교회 통합 사역 플랫폼](https://github.com/kim130727/saenuree3)
@@ -35,7 +35,7 @@
 
 ```mermaid
 flowchart TD
-    A[관리자 Task 작성] --> B[Church Dev Studio 웹]
+    A[관리자 Task 작성] --> B[Hanabok Dev Studio 웹]
     C[성도 로그인 및 Task 선택] --> B
     B --> D[Task 잠금 및 작업 명세 발급]
     D --> E[개인 PC Runner 또는 허용된 격리 환경]
@@ -59,7 +59,7 @@ flowchart TD
 ### 성도용 `/dev-studio`
 
 ```text
-Church Dev Studio                    내 기여  3건
+Hanabok Dev Studio                    내 기여  3건
 -------------------------------------------------
 AI 도구 선택   [Codex] [Antigravity] [Claude Code]
 연결 상태      로그인 필요 / 준비 / 제한 도달

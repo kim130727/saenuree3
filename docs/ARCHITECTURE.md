@@ -1,4 +1,4 @@
-# Church Workspace 시스템 아키텍처
+# Hanabok Workspace 시스템 아키텍처
 
 ## 1. 아키텍처 전략: 모듈형 모놀리스 (Modular Monolith)
 
@@ -8,7 +8,7 @@
 flowchart TB
     subgraph Client["Frontend (React + TypeScript + Vite + Tailwind)"]
         UI["Workspace Shell (사이드바, 대시보드, 모바일 반응형)"]
-        FormEngine["Church Forms (JSON Schema 동적 입력폼)"]
+        FormEngine["Hanabok Forms (JSON Schema 동적 입력폼)"]
         OfficeHost["Office Adapter Host (Lazy-loaded)"]
         Rhwp["@rhwp/editor (WASM, HWP/HWPX)"]
         OfficeOther["OOXML / Univer / PptxGenJS (Phase 5-6)"]
@@ -46,15 +46,15 @@ flowchart TB
 
 | 모듈 | 위치 | 핵심 책임 |
 |---|---|---|
-| **Church Approval (기존)** | `eapproval/approvals/` | 기안·협의·순차결재·수신·반려·회수·재기안·첨부 ZIP/CSV |
+| **Hanabok Approval (기존)** | `eapproval/approvals/` | 기안·협의·순차결재·수신·반려·회수·재기안·첨부 ZIP/CSV |
 | **Accounts (기존)** | `eapproval/accounts/` | 로그인, 회원가입, 프로필, 교육 수료, `CHAIR` 그룹 동기화 |
-| **Church Admin & Core** | `eapproval/workspace/` | `Church`, `Department`, `DepartmentMembership`, 역할/부서 권한, `AuditLog` |
-| **Church Drive** | `eapproval/workspace/storage/` | `StorageAdapter` 추상화, `LocalStorageAdapter`, `GoogleDriveAdapter`, 토큰 암호화 |
-| **Church Office** | `frontend/src/adapters/office/` | `OfficeAdapter` 인터페이스, `rhwp` WASM 지연 로딩, 자동 저장·충돌 감지 |
-| **Church Forms** | `eapproval/workspace/` + `frontend/` | `DocumentTemplate`, `TemplateVersion`, `TemplateField`, `DocumentSubmission` |
+| **Hanabok Admin & Core** | `eapproval/workspace/` | `Church`, `Department`, `DepartmentMembership`, 역할/부서 권한, `AuditLog` |
+| **Hanabok Drive** | `eapproval/workspace/storage/` | `StorageAdapter` 추상화, `LocalStorageAdapter`, `GoogleDriveAdapter`, 토큰 암호화 |
+| **Hanabok Office** | `frontend/src/adapters/office/` | `OfficeAdapter` 인터페이스, `rhwp` WASM 지연 로딩, 자동 저장·충돌 감지 |
+| **Hanabok Forms** | `eapproval/workspace/` + `frontend/` | `DocumentTemplate`, `TemplateVersion`, `TemplateField`, `DocumentSubmission` |
 | **Worship Studio** | Phase 6 (`workspace` 하위 또는 `worship` 앱) | 설교·예배 순서·찬양·주보·PPTX 생성 (송출 제외) |
-| **Church Data** | Phase 7 | 승인 데이터 기반 검색·집계·예산/지출 분석·보고서 자동 생성 |
-| **Church AI & MCP** | Phase 8 | 선택적 AI 초안/요약 및 서버 권한 검증을 거치는 MCP 도구 |
+| **Hanabok Data** | Phase 7 | 승인 데이터 기반 검색·집계·예산/지출 분석·보고서 자동 생성 |
+| **Hanabok AI & MCP** | Phase 8 | 선택적 AI 초안/요약 및 서버 권한 검증을 거치는 MCP 도구 |
 
 ## 3. 인증 및 권한 원칙
 

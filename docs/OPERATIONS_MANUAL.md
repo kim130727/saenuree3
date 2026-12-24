@@ -1,4 +1,4 @@
-# Church Workspace 운영 및 배포 매뉴얼 (`OPERATIONS_MANUAL.md`)
+# Hanabok Workspace 운영 및 배포 매뉴얼 (`OPERATIONS_MANUAL.md`)
 
 ## 1. 로컬 개발 환경 실행
 

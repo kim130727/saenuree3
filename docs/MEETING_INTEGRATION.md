@@ -1,4 +1,4 @@
-# Church Meeting — 네이버 웨일온 화상회의 연동 (`MEETING_INTEGRATION.md`)
+# Hanabok Meeting — 네이버 웨일온 화상회의 연동 (`MEETING_INTEGRATION.md`)
 
 ## 1. 기본 원칙 (예배 화면 송출과 명확히 분리)
 - 초기 화상회의는 **네이버 웨일온(Naver Whale ON)** 공식 회의 참여 링크 연동을 기본으로 사용한다.

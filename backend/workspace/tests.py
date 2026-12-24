@@ -185,7 +185,7 @@ class WorkspaceApiTests(TestCase):
                     "external_folder_id": "gdrive_folder_sermons_001",
                     "purpose": "PERSONAL_DEFAULT",
                     "provider": StorageConnection.Provider.GOOGLE_DRIVE,
-                    "folder_path": "/Church Workspace/설교 원고함",
+                    "folder_path": "/Hanabok Workspace/설교 원고함",
                 }
             ),
             content_type="application/json",

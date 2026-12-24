@@ -1,4 +1,4 @@
-name: Sync Church Social Feeds
+name: Sync Hanabok Social Feeds
 
 on:
   schedule:
@@ -10,7 +10,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Church Workspace Social Feed Sync
+      - name: Trigger Hanabok Workspace Social Feed Sync
         env:
           SOCIAL_SYNC_URL: ${{ vars.SOCIAL_SYNC_URL || 'https://saenuree3.onrender.com/api/v1/cms/social/sync/cron/' }}
           SOCIAL_SYNC_SECRET: ${{ secrets.SOCIAL_SYNC_SECRET }}

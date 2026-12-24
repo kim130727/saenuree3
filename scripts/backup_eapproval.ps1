@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Church Workspace / eapproval 안전 읽기 전용 백업 스크립트
+    Hanabok Workspace / eapproval 안전 읽기 전용 백업 스크립트
 .DESCRIPTION
     기존 SQLite DB(db.sqlite3)와 첨부/워크스페이스 스토리지 파일을 타임스탬프 ZIP으로 백업합니다.
     원본 데이터를 삭제하거나 수정하지 않습니다.

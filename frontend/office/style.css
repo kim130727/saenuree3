@@ -1,0 +1,8 @@
+@import "tailwindcss" source(none);
+@source "./main.tsx";
+@source "../src/components/OfficeRibbon.tsx";
+@source "../src/components/*Panel.tsx";
+html,body,#root { height: 100%; margin: 0; }
+body { font-family: "Malgun Gothic", sans-serif; color: #193147; }
+button:not(:disabled) { cursor: pointer; }
+button:focus-visible { outline: 3px solid #159884; outline-offset: 4px; }

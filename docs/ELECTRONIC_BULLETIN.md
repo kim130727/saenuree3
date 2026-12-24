@@ -1,4 +1,4 @@
-# Church Bulletin — 한글 기반 HTML 전자주보 (`ELECTRONIC_BULLETIN.md`)
+# Hanabok Bulletin — 한글 기반 HTML 전자주보 (`ELECTRONIC_BULLETIN.md`)
 
 ## 1. 목적 및 재활용 구조
 목회자·사역자가 한 번 작성한 주보를 다음 6가지 형식으로 재활용한다:

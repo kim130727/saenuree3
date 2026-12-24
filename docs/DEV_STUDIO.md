@@ -1,4 +1,4 @@
-# Church Dev Studio — 성도 참여형 멀티 AI 개발 스튜디오
+# Hanabok Dev Studio — 성도 참여형 멀티 AI 개발 스튜디오
 
 ## Cloudflare 공개 체험 (2026-12-15)
 
@@ -20,7 +20,7 @@
 
 1. 로컬 SQLite 개발 DB에서만 `python manage.py migrate devstudio`를 실행한다. Django와 Vite를 함께 실행한다. 프론트엔드 단독 모드에서는 공동 예약이 비활성화된다.
 2. 예약 시 로컬 `origin/main` 참조의 커밋을 사용한다. 관리자가 미리 `git fetch origin main`으로 갱신한다. Git이 없는 환경에서는 검증한 main 커밋의 40자리 해시를 `DEVSTUDIO_MAIN_SHA`로 지정한다. 기준값이 없으면 예약을 거절한다.
-3. 교회 관리자 또는 슈퍼유저가 설정 아래 Church Dev Studio → 업무 관리에서 낮은 위험의 업무를 공개한다. 예를 들어 `frontend/src/App.tsx`에서 일정 안내 문구를 개선하고 360px 화면과 frontend-build 검사를 완료 조건으로 지정한다. 삭제하면 목록에서 숨기고 이력을 보존한다.
+3. 교회 관리자 또는 슈퍼유저가 설정 아래 Hanabok Dev Studio → 업무 관리에서 낮은 위험의 업무를 공개한다. 예를 들어 `frontend/src/App.tsx`에서 일정 안내 문구를 개선하고 360px 화면과 frontend-build 검사를 완료 조건으로 지정한다. 삭제하면 목록에서 숨기고 이력을 보존한다.
 4. 성도는 `/dev-studio`에서 도구와 업무를 선택한다. 예약은 2시간이며 연장할 수 있다. 목록은 30초마다 갱신한다. 만료된 예약은 목록에서 즉시 제외하고 다음 예약·편집 시 종료 상태를 기록한다. 작업을 중단하려면 개인 도구에서 먼저 실행을 중지하고 예약을 취소한다.
 5. 직접 테스트한 뒤 지정 저장소의 PR 주소를 제출한다. 제출은 링크 등록만 의미한다. 관리자는 `/dev-studio/admin`에서 GitHub로 이동해 작성자, 변경 경로, 검사 결과와 충돌을 직접 확인한다. 현재 웹 화면에는 제출 취소·재개, 자동 검증, 병합 기능이 없다.
 
@@ -66,7 +66,7 @@
 
 ```mermaid
 flowchart TD
-    A[관리자 Task 작성] --> B[Church Dev Studio 웹]
+    A[관리자 Task 작성] --> B[Hanabok Dev Studio 웹]
     C[성도 로그인 및 Task 선택] --> B
     B --> D[Task 잠금 및 작업 명세 발급]
     D --> E[개인 PC Runner 또는 허용된 격리 환경]
@@ -90,7 +90,7 @@ flowchart TD
 ### 성도용 `/dev-studio`
 
 ```text
-Church Dev Studio                    내 기여  3건
+Hanabok Dev Studio                    내 기여  3건
 -------------------------------------------------
 AI 도구 선택   [Codex] [Antigravity] [Claude Code]
 연결 상태      로그인 필요 / 준비 / 제한 도달
