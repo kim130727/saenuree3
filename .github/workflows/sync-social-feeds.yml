@@ -1,0 +1,25 @@
+name: Sync Church Social Feeds
+
+on:
+  schedule:
+    # 매 6시간마다 (UTC 기준 00, 06, 12, 18시 = KST 09, 15, 21, 03시) 최신 YouTube/Instagram 동기화
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Church Workspace Social Feed Sync
+        env:
+          SOCIAL_SYNC_URL: ${{ vars.SOCIAL_SYNC_URL || 'https://saenuree3.onrender.com/api/v1/cms/social/sync/cron/' }}
+          SOCIAL_SYNC_SECRET: ${{ secrets.SOCIAL_SYNC_SECRET }}
+        run: |
+          if [ -z "$SOCIAL_SYNC_SECRET" ]; then
+            echo "SOCIAL_SYNC_SECRET secret is not configured yet. Skipping sync."
+            exit 0
+          fi
+          curl --fail-with-body -sS -X POST "$SOCIAL_SYNC_URL" \
+            -H "Authorization: Bearer $SOCIAL_SYNC_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{}'

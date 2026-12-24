@@ -837,6 +837,79 @@ class WorkspaceApiTests(TestCase):
         self.assertEqual(self.client.delete(del_url).status_code, 200)
         self.assertEqual(self.client.delete(del_url).status_code, 404)
 
+    def test_social_feed_auto_sync_youtube_instagram_and_cron_auth(self):
+        import os
+        from unittest.mock import patch
+
+        sample_yt_xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+              xmlns:media="http://search.yahoo.com/mrss/"
+              xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <yt:videoId>AbCdEf12345</yt:videoId>
+            <title>2026-12-20 주일설교</title>
+            <published>2026-12-20T02:00:00+00:00</published>
+            <media:group><media:thumbnail url="https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg"/></media:group>
+          </entry>
+        </feed>""".encode("utf-8")
+
+        sample_ig_json = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "1001",
+                        "media_type": "VIDEO",
+                        "caption": "주일 릴스 요약\n#새누리3교회",
+                        "permalink": "https://www.instagram.com/reel/SyncReel999/",
+                        "thumbnail_url": "https://scontent.cdninstagram.com/thumb.jpg",
+                        "timestamp": "2026-12-20T03:00:00+0000",
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        def fake_fetch(url, timeout=12):
+            if "youtube.com/feeds/videos.xml" in url:
+                return sample_yt_xml
+            if "graph.instagram.com" in url:
+                return sample_ig_json
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        # 비권한 사용자 동기화 차단 (403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.post(reverse("workspace:api_cms_social_sync")).status_code, 403)
+
+        # 관리자/목회자 수동 동기화 (YouTube + Instagram)
+        self.client.force_login(self.pastor)
+        with patch("workspace.social_sync._fetch_bytes", side_effect=fake_fetch), patch.dict(
+            os.environ, {"INSTAGRAM_ACCESS_TOKEN": "test-ig-token", "SOCIAL_SYNC_SECRET": "cron-secret-123"}
+        ):
+            res = self.client.post(reverse("workspace:api_cms_social_sync"))
+            self.assertEqual(res.status_code, 200)
+            body = res.json()["result"]
+            self.assertEqual(body["youtube"]["created"], 1)
+            self.assertEqual(body["instagram"]["created"], 1)
+
+            # 재실행 시 중복 생성되지 않아야 함
+            res2 = self.client.post(reverse("workspace:api_cms_social_sync"))
+            self.assertEqual(res2.json()["result"]["youtube"]["created"], 0)
+            self.assertEqual(res2.json()["result"]["instagram"]["created"], 0)
+
+            # Cron 엔드포인트: 잘못된 토큰 차단 (403), 올바른 Bearer 토큰 허용 (200)
+            self.client.logout()
+            self.assertEqual(
+                self.client.post(
+                    reverse("workspace:api_cms_social_sync_cron"),
+                    HTTP_AUTHORIZATION="Bearer wrong",
+                ).status_code,
+                403,
+            )
+            cron_ok = self.client.post(
+                reverse("workspace:api_cms_social_sync_cron"),
+                HTTP_AUTHORIZATION="Bearer cron-secret-123",
+            )
+            self.assertEqual(cron_ok.status_code, 200)
+
     def test_v11_bulletin_home_social_whaleon_meeting_and_notifications(self):
         # 1) 비로그인 상태에서 공개 홈페이지 접근 가능 & 내부 회의/문서는 401 차단
         pub_home_init = self.client.get(reverse("workspace:api_public_home"))

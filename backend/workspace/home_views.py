@@ -311,6 +311,42 @@ def api_cms_social_posts(request):
     )
 
 
+import hmac
+import os
+
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from .social_sync import sync_all_social_feeds
+
+
+@require_POST
+@api_login_required
+def api_cms_social_sync(request):
+    if not _can_manage_cms(request.user):
+        return JsonResponse({"detail": "SNS 자동 동기화 권한이 없습니다."}, status=403)
+    church = get_or_create_default_church()
+    result = sync_all_social_feeds(church, actor=request.user, request=request, max_items=3)
+    return JsonResponse({"ok": True, "result": result})
+
+
+@csrf_exempt
+@require_POST
+def api_cms_social_sync_cron(request):
+    """GitHub Actions 등 외부 스케줄러용 Bearer 토큰 기반 SNS 자동 동기화 엔드포인트."""
+    expected = (os.getenv("SOCIAL_SYNC_SECRET") or "").strip()
+    if not expected:
+        return JsonResponse({"detail": "SOCIAL_SYNC_SECRET이 설정되지 않았습니다."}, status=503)
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    token = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+    if not token or not hmac.compare_digest(expected, token):
+        return JsonResponse({"detail": "인증 토큰이 유효하지 않습니다."}, status=403)
+
+    church = get_or_create_default_church()
+    result = sync_all_social_feeds(church, actor=None, request=request, max_items=3)
+    return JsonResponse({"ok": True, "result": result})
+
+
 @require_http_methods(["DELETE"])
 @api_login_required
 def api_cms_social_post_delete(request, post_id: int):

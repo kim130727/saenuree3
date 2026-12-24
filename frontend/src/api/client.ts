@@ -592,6 +592,16 @@ export const workspaceApi = {
     });
   },
 
+  syncSocialFeeds() {
+    return apiRequest<{
+      ok: boolean;
+      result: {
+        youtube: { configured: boolean; created: number; updated: number; fetched?: number; error?: string };
+        instagram: { configured: boolean; created: number; updated: number; detail?: string; error?: string };
+      };
+    }>("/api/v1/cms/social/sync/", { method: "POST", body: JSON.stringify({}) });
+  },
+
   meetingCapabilities() {
     return apiRequest<{
       capabilities: {

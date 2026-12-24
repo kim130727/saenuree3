@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Code2, Globe, Instagram, Newspaper, Plus, Share2, Trash2, Youtube } from "lucide-react";
+import { CheckCircle2, Code2, Globe, Instagram, Newspaper, Plus, RefreshCw, Share2, Trash2, Youtube } from "lucide-react";
 import { workspaceApi } from "../api/client";
 
 function detectSocialPreview(url: string): {
@@ -84,6 +84,7 @@ export function BulletinCmsWorkspace({
   // SNS 등록 폼
   const [editing, setEditing] = useState<number>();
   const [saving, setSaving] = useState(false);
+  const [syncingSocial, setSyncingSocial] = useState(false);
   const [socialManager, setSocialManager] = useState(false);
   const [socialError, setSocialError] = useState("");
   const [notice, setNotice] = useState("");
@@ -321,11 +322,45 @@ export function BulletinCmsWorkspace({
               현재 공개 CMS 섹션 {sectionsCount}개 · SNS 콘텐츠 {socialPosts.length}개가 홈페이지에 연결되어 있습니다.
             </p>
           </div>
-          {detectedBadge && (
-            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${detectedBadge.tone}`}>
-              인식됨: {detectedBadge.label}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {detectedBadge && (
+              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${detectedBadge.tone}`}>
+                인식됨: {detectedBadge.label}
+              </span>
+            )}
+            {socialManager && (
+              <button
+                type="button"
+                disabled={syncingSocial}
+                onClick={async () => {
+                  setSyncingSocial(true);
+                  setSocialError("");
+                  setNotice("");
+                  try {
+                    const res = await workspaceApi.syncSocialFeeds();
+                    const yt = res.result.youtube;
+                    const ig = res.result.instagram;
+                    const parts: string[] = [];
+                    if (yt.error) parts.push(`YouTube 오류(${yt.error})`);
+                    else parts.push(`YouTube 신규 ${yt.created}건·갱신 ${yt.updated}건`);
+                    if (!ig.configured) parts.push("Instagram 토큰 미설정");
+                    else if (ig.error) parts.push(`Instagram 오류(${ig.error})`);
+                    else parts.push(`Instagram 신규 ${ig.created}건·갱신 ${ig.updated}건`);
+                    setNotice(`자동 동기화 완료: ${parts.join(" / ")}`);
+                    await loadAll();
+                  } catch (err) {
+                    setSocialError(err instanceof Error ? err.message : "자동 동기화에 실패했습니다.");
+                  } finally {
+                    setSyncingSocial(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 text-emerald-800 hover:bg-emerald-50 px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingSocial ? "animate-spin" : ""}`} />
+                {syncingSocial ? "동기화 중..." : "최신 유튜브·인스타 지금 동기화"}
+              </button>
+            )}
+          </div>
         </div>
 
         {socialManager ? (

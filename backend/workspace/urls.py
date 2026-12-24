@@ -118,6 +118,8 @@ urlpatterns = [
     ),
     path("cms/sections/", home_views.api_cms_sections, name="api_cms_sections"),
     path("cms/social/posts/", home_views.api_cms_social_posts, name="api_cms_social_posts"),
+    path("cms/social/sync/", home_views.api_cms_social_sync, name="api_cms_social_sync"),
+    path("cms/social/sync/cron/", home_views.api_cms_social_sync_cron, name="api_cms_social_sync_cron"),
     path(
         "cms/social/posts/<int:post_id>/",
         home_views.api_cms_social_post_delete,
