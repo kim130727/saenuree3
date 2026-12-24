@@ -1,5 +1,7 @@
 # Hanabok Workspace (교회 통합 사역 플랫폼)
 
+[**하나복 통합 개발 기획안**](docs/HANABOK_PLAN.md) · [저장소별 첫 개발 지침](docs/HANABOK_ARCHITECTURE.md) · [API 규격](docs/HANABOK_API_CONTRACTS.md) · [버전 관리와 로컬 검사](docs/HANABOK_VERSION_POLICY.md)
+
 기존 새누리3교회 Django 전자결재 시스템(`eapproval`)을 보존·확장하여 구축하는 한국 교회 특화 웹 기반 통합 업무 및 사역 플랫폼입니다.
 
 ## 핵심 모듈

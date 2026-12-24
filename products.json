@@ -1,5 +1,24 @@
 {
-  "office": { "name": "하나복오피스", "version": "0.1.0" },
-  "approval-erp": { "name": "하나복전자결재&ERP", "version": "0.1.0", "members": "0.1.0" },
-  "members": { "name": "하나복교적", "version": "0.1.0" }
+  "office": {
+    "name": "하나복오피스",
+    "version": "0.1.0",
+    "repository": "hanabok-office",
+    "source": "embedded",
+    "api": "v1"
+  },
+  "approval-erp": {
+    "name": "하나복전자결재&ERP",
+    "version": "0.1.0",
+    "members": "0.1.0",
+    "repository": "hanabok-erp",
+    "source": "embedded",
+    "api": "v1"
+  },
+  "members": {
+    "name": "하나복교적",
+    "version": "0.1.0",
+    "repository": "hanabok-members",
+    "source": "embedded",
+    "api": "v1"
+  }
 }

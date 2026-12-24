@@ -1,3 +1,5 @@
+from tempfile import TemporaryDirectory
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -137,6 +139,10 @@ class DocumentWithdrawRedraftTests(TestCase):
             created_by=self.creator,
             status=Document.Status.DRAFT,
         )
+        with TemporaryDirectory() as media, self.settings(MEDIA_ROOT=media):
+            self._check_attachment_deletion(doc)
+
+    def _check_attachment_deletion(self, doc):
         keep = Attachment.objects.create(
             document=doc,
             file=SimpleUploadedFile("keep.txt", b"keep"),

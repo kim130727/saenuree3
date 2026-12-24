@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- [하나복 통합 개발 기획안](docs/HANABOK_PLAN.md)에 네 저장소의 개발 범위, 계정·교적 연결 및 지급 대기함 설계를 정리하고, v1 공통 타입과 메모리 예제를 추가했다. `scripts/check_hanabok.ps1`로 버전 조합, URL, 세션·권한, 백엔드 회귀, 프론트엔드 테스트와 빌드를 확인할 수 있다.
+
 - Office, ERP, Design, Community를 포함한 제품명을 Hanabok으로 통일했습니다.
 
 ### 2026-12-16

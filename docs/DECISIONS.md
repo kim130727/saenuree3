@@ -110,3 +110,10 @@ Worker와 Vite는 회원 로그인과 가입 주소의 GET 요청에 업무 공�
 - 재정 `erp`는 예산 편성(`BudgetVersion`/`BudgetLine`)과 실제 지급(`Payment`/`PaymentAllocation`)을 분리한다. 확정된 예산 버전은 불변으로 보호하며, Excel/CSV 업로드는 매크로·수식을 실행하지 않는 스테이징 단계(`BudgetImportBatch`/`BudgetImportRow`)를 거쳐 수식 오류(`#REF!` 등)와 빈값/0원 구분을 보존한다.
 - 지출결의(`ExpenseRequest`) 상신 시 단일 트랜잭션에서 `BudgetLine` 행 잠금(`select_for_update`)으로 가용 예산을 검증하고 `BudgetReservation`을 생성한 뒤 기존 `approvals.services.create_document_with_lines_and_files()`를 호출한다. `approvals/services.py`의 승인·반려·회수·재기안 지점에 idempotent 동기화 훅을 두어 기존 `/approvals/` URL 경유 처리도 예약 해제 및 상태 동기화가 누락되지 않게 한다.
 - 결재 완료(`APPROVED`)는 지급 대기 상태이며, 재정부/관리자의 실제 지급 확인(`confirm_expense_payment`) 시에만 예약액을 집행 확정액으로 전환해 중복 차감을 방지한다. 프론트엔드의 `MembersWorkspace`와 `ErpWorkspace`는 `React.lazy`로 지연 로딩한다.
+
+## ADR-018 — 하나복 세 제품의 독립 개발과 호스트 검증 (2026-12-24)
+
+- **배경** 개발 주기는 제품마다 다르며 기존 전자결재와 교적·헌금 자료가 DB 참조로 연결돼 있다.
+- **결정** `saenuree3`는 통합 호스트로 유지한다. Office, 전자결재 & ERP, 교적의 웹 UI와 Office 데스크톱 개발은 독립 저장소에서 진행한다. Django 앱과 DB 이력은 호스트에 남긴다. 초기에는 [제품 목록](../products.json)에 포함 소스의 기준 버전과 ERP가 참조하는 교적 버전을 기록한다.
+- **호환성** 기존 Django 앱 라벨·URL·마이그레이션을 유지하고 [v1 연동 규격](HANABOK_API_CONTRACTS.md)과 제품별 검사를 통과한 조합만 전환한다. 교회별로 서버와 DB를 분리한다.
+- **영향** 독립 패키지가 준비될 때까지 로컬 앱을 유지한다. 교적과 ERP의 기존 FK를 유지한다. 세 제품은 [공통 인터페이스](../contracts/v1/ports.ts)와 가상 어댑터로 독립 개발하고 호스트가 실제 API를 연결한다. Cloudflare 데모는 정적 자산과 가상 데이터만 사용한다. [전체 기획안](HANABOK_PLAN.md)에 운영 경계와 제품별 검증 기준을 기록한다.

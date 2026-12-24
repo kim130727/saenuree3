@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "typescript";
+
+const source = await readFile(new URL("../../contracts/v1/demo.ts", import.meta.url), "utf8");
+const { outputText } = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+});
+const { createMembersDemo, createPaymentsDemo, createOfficeDemo } =
+  await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+
+test("membership demo shares one record only after approval and rejects stale edits", async () => {
+  const { mine, review, inspectAsManager } = createMembersDemo();
+  assert.deepEqual(await mine.readMine(), { state: "UNLINKED" });
+  await mine.requestLink();
+  await assert.rejects(mine.requestLink(), /CONFLICT/);
+  assert.deepEqual(await mine.readMine(), { state: "PENDING" });
+  await assert.rejects(mine.changeMyAddress("X", ""), /FORBIDDEN/);
+  const [request] = await review.pending();
+  const member = inspectAsManager();
+  assert.notEqual(request.user_id, member.id);
+  await review.decide(request.request_id, { approve: true, member_id: member.id });
+  assert.deepEqual(await mine.readMine(), { state: "LINKED", member });
+  const saved = await mine.changeMyAddress("예시마을 2", member.updated_at);
+  assert.equal(saved.address, "예시마을 2");
+  assert.deepEqual(inspectAsManager(), saved);
+  await assert.rejects(mine.changeMyAddress("X", member.updated_at), /CONFLICT/);
+});
+
+test("rejected requests expose no personal data and cannot approve a later request", async () => {
+  const { mine, review } = createMembersDemo();
+  await mine.requestLink();
+  const [old] = await review.pending();
+  await review.decide(old.request_id, { approve: false });
+  assert.deepEqual(await mine.readMine(), { state: "REJECTED" });
+  await mine.requestLink();
+  await assert.rejects(review.decide(old.request_id, { approve: true, member_id: 42 }), /CONFLICT/);
+});
+
+test("payments demo counts the unpaid balance and rejects duplicate and excess payments", async () => {
+  const api = createPaymentsDemo();
+  const { items: [item] } = await api.queue(1);
+  assert.equal(item.status, "APPROVED");
+  await api.confirm(item.id, 100000, "A");
+  await assert.rejects(api.confirm(item.id, 100000, "A"), /INVALID_REFERENCE/);
+  await assert.rejects(api.confirm(item.id, 200001, "B"), /INVALID_AMOUNT/);
+  const partial = await api.queue(1);
+  assert.equal(partial.remaining_total, 200000);
+  assert.equal(partial.items[0].status, "PARTIALLY_PAID");
+  await api.confirm(item.id, 200000, "B");
+  assert.deepEqual(await api.queue(1), { items: [], count: 0, remaining_total: 0 });
+});
+
+test("office demo keeps a private byte copy and rejects a stale save", async () => {
+  const file = createOfficeDemo(Uint8Array.of(1));
+  const { etag } = await file.read();
+  const edit = Uint8Array.of(2);
+  await file.save(edit, etag);
+  edit[0] = 3;
+  await assert.rejects(file.save(edit, etag), /CONFLICT/);
+  assert.deepEqual(new Uint8Array((await file.read()).buffer), Uint8Array.of(2));
+});

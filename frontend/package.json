@@ -6,7 +6,7 @@
   "scripts": {
     "build:office": "tsc -b && vite build --config vite.office.ts",
     "dev": "vite",
-    "test": "node --test tests/office.test.mjs tests/devstudio.test.mjs tests/django.test.mjs",
+    "test": "tsc -p ../contracts/v1 && node --test tests/hanabok.test.mjs tests/office.test.mjs tests/devstudio.test.mjs tests/django.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
