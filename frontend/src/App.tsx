@@ -11,8 +11,6 @@ import {
   Download,
   Code2,
   ExternalLink,
-  FileCode2,
-  FileSpreadsheet,
   FileText,
   FolderClosed,
   Globe,
@@ -25,7 +23,6 @@ import {
   Newspaper,
   Pencil,
   Plus,
-  Presentation,
   Search,
   Send,
   Settings,
@@ -74,10 +71,6 @@ type NavKey =
   | "office"
   | "my-docs"
   | "dept-docs"
-  | "hwp"
-  | "word"
-  | "excel"
-  | "ppt"
   | "templates"
   | "approvals"
   | "bulletins"
@@ -98,25 +91,24 @@ interface NavItem {
   phaseBadge?: string;
 }
 
+const PRODUCTS = [
+  { key: "office", label: "하나복 오피스", icon: <FileText className="w-5 h-5" /> },
+  { key: "erp", label: "하나복 행정", icon: <Wallet className="w-5 h-5" /> },
+  { key: "members", label: "하나복 교적", icon: <Users className="w-5 h-5" /> },
+] as const;
+
 const NAV_ITEMS: NavItem[] = [
   { key: "home", label: "홈", icon: <Home className="w-5 h-5" /> },
-  { key: "office", label: "하나복 오피스", icon: <FileText className="w-5 h-5" /> },
+  ...PRODUCTS,
   { key: "my-docs", label: "내 문서", icon: <FolderClosed className="w-5 h-5" /> },
   { key: "dept-docs", label: "부서 문서", icon: <Users className="w-5 h-5" /> },
-  { key: "hwp", label: "한글 (HWP/HWPX)", icon: <FileText className="w-5 h-5" /> },
-  { key: "word", label: "워드 (DOCX)", icon: <FileCode2 className="w-5 h-5" /> },
-  { key: "excel", label: "엑셀 (XLSX)", icon: <FileSpreadsheet className="w-5 h-5" /> },
-  { key: "ppt", label: "파워포인트 (PPTX)", icon: <Presentation className="w-5 h-5" /> },
   { key: "templates", label: "문서 템플릿 / 신청", icon: <LayoutTemplate className="w-5 h-5" /> },
-  { key: "approvals", label: "전자결재", icon: <CheckSquare className="w-5 h-5" /> },
   { key: "bulletins", label: "전자주보 / 홈페이지", icon: <Newspaper className="w-5 h-5" /> },
   { key: "meetings", label: "화상회의 (웨일온)", icon: <Video className="w-5 h-5" /> },
   { key: "sermons", label: "설교 관리", icon: <BookOpen className="w-5 h-5" /> },
   { key: "worship", label: "예배 준비", icon: <Music className="w-5 h-5" /> },
   { key: "data", label: "사역 데이터", icon: <BarChart3 className="w-5 h-5" /> },
   { key: "calendar", label: "일정", icon: <Calendar className="w-5 h-5" />, phaseBadge: "P8" },
-  { key: "members", label: "교적 · 회원 및 조직", icon: <Users className="w-5 h-5" /> },
-  { key: "erp", label: "재정 · 예산 ERP", icon: <Wallet className="w-5 h-5" /> },
   { key: "settings", label: "저장소 설정", icon: <Settings className="w-5 h-5" /> },
   { key: "dev-studio", label: "Hanabok Dev Studio", icon: <Code2 className="w-5 h-5" /> },
 ];
@@ -159,6 +151,8 @@ export function App() {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [activeNav, setActiveNav] = useState<NavKey>(() =>
     studioRoute() ? "dev-studio" :
+      entry.section === "approvals" ? "approvals" :
+      ["hwp", "word", "excel", "ppt"].includes(entry.section ?? "") ? "office" :
       NAV_ITEMS.find(item => item.key === entry.section && item.key !== "dev-studio")?.key ?? "home"
   );
   useEffect(() => {
@@ -168,7 +162,7 @@ export function App() {
       window.history.replaceState(null, "", "/" + location.hash);
     }
   }, [activeNav]);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -252,10 +246,6 @@ export function App() {
     const params: { scope?: string; doc_type?: string; q?: string } = {};
     if (nav === "my-docs") params.scope = "mine";
     if (nav === "dept-docs") params.scope = "department";
-    if (nav === "hwp") params.doc_type = "HWP,HWPX";
-    if (nav === "word") params.doc_type = "DOCX";
-    if (nav === "excel") params.doc_type = "XLSX";
-    if (nav === "ppt") params.doc_type = "PPTX";
     if (q.trim()) params.q = q.trim();
     const res = await workspaceApi.listDocuments(params);
     setDocuments(res.documents);
@@ -981,19 +971,26 @@ export function App() {
 
   const isDriveConnected = dashboard?.storage.google_drive_status === "CONNECTED";
 
+  const currentSection = activeNav === "approvals" ? "erp" : activeNav;
+  const inProduct = PRODUCTS.some(({ key }) => key === currentSection);
+
   return (
-    <div className="workspace min-h-screen flex bg-slate-50 text-slate-900">
-      {/* 좌측 사이드바 (데스크톱 고정 / 모바일 드로어) */}
+    <div className={`workspace flex bg-slate-50 text-slate-900 ${activeNav === "office" ? "h-dvh" : "min-h-dvh"}`}>
+      {menuOpen && (
+        <button aria-label="메뉴 닫기" tabIndex={-1} onClick={() => setMenuOpen(false)}
+          className={`fixed inset-0 z-30 bg-slate-900/30 ${inProduct ? "" : "lg:hidden"}`} />
+      )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 transform transition-transform lg:sticky top-0 h-dvh shrink-0 lg:translate-x-0 flex flex-col ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible"
-        }`}
+        onKeyDown={(event) => { if (event.key === "Escape") setMenuOpen(false); }}
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 h-dvh shrink-0 flex flex-col ${
+          menuOpen ? "" : "invisible"
+        } ${inProduct ? "" : "lg:sticky lg:visible"}`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100">
           <button aria-label="교회 홈페이지" onClick={showPublicHome} className="church-wordmark" />
           <button
-            className="lg:hidden p-1.5 text-slate-500"
-            onClick={() => setMobileMenuOpen(false)}
+            className={`p-1.5 text-slate-500 ${inProduct ? "" : "lg:hidden"}`}
+            onClick={() => setMenuOpen(false)}
             aria-label="메뉴 닫기"
           >
             <X className="w-5 h-5" />
@@ -1004,7 +1001,7 @@ export function App() {
           <button
             onClick={() => {
               setCreateOpen(true);
-              setMobileMenuOpen(false);
+              setMenuOpen(false);
             }}
             className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
           >
@@ -1014,14 +1011,14 @@ export function App() {
 
         <nav className="flex-1 overflow-y-auto px-3 pb-6 space-y-1">
           {NAV_ITEMS.map((item) => {
-            const active = activeNav === item.key;
+            const active = currentSection === item.key;
             return (
               <button
                 key={item.key}
                 aria-current={active ? "page" : undefined}
                 onClick={() => {
                   setActiveNav(item.key);
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   active
@@ -1047,15 +1044,27 @@ export function App() {
       {/* 메인 영역 */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* 상단 바 */}
-        <header className="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <header className={`shrink-0 bg-white border-b border-slate-200 flex items-center justify-between sticky top-0 z-20 ${inProduct ? "h-12 px-1 sm:px-4" : "h-16 px-4 lg:px-6 gap-4"}`}>
           <div className="flex items-center gap-3 flex-1 max-w-xl">
             <button
-              className="lg:hidden p-2 rounded-lg hover:bg-slate-100"
-              onClick={() => setMobileMenuOpen(true)}
+              className={`p-2 rounded-lg hover:bg-slate-100 ${inProduct ? "" : "lg:hidden"}`}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
               aria-label="메뉴 열기"
             >
               <Menu className="w-5 h-5" />
             </button>
+            {inProduct ? (
+              <nav aria-label="하나복 서비스" className="flex gap-1 text-sm font-semibold whitespace-nowrap">
+                {PRODUCTS.map(({ key, label }) => (
+                  <button key={key} aria-label={label} aria-current={currentSection === key ? "page" : undefined}
+                    onClick={() => setActiveNav(key)}
+                    className="rounded-lg px-2 sm:px-4 py-2 hover:bg-slate-100 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-700">
+                    <span className="hidden sm:inline">하나복 </span>{label.replace("하나복 ", "")}
+                  </button>
+                ))}
+              </nav>
+            ) : (
             <form
               className="relative flex-1"
               onSubmit={(e) => {
@@ -1073,9 +1082,10 @@ export function App() {
                 className="w-full pl-10 pr-4 py-2 rounded-lg bg-slate-100 focus:bg-white border border-transparent focus:border-indigo-400 focus:outline-none text-sm"
               />
             </form>
+            )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className={inProduct ? "hidden xl:flex items-center gap-3" : "flex items-center gap-3"}>
             <button
               onClick={showPublicHome}
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
@@ -1127,7 +1137,8 @@ export function App() {
         </header>
 
         {/* 본문 컨텐츠 (모바일 하단 탭 공간 확보) */}
-        <main className={["office", "members", "erp"].includes(activeNav) ? "flex-1 min-w-0 w-full p-3 pb-24 lg:pb-4" : "flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6"}>
+        <main className={activeNav === "office" ? "flex-1 min-h-0 min-w-0 w-full" :
+          inProduct ? "flex-1 min-w-0 w-full p-3 sm:p-5 space-y-4 overflow-x-auto" : "flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6"}>
           {dataError && <ConnectionError retry={refreshWorkspace} />}
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
@@ -1285,18 +1296,13 @@ export function App() {
           )}
 
           {/* 문서 목록 (내 문서 / 부서 문서 / 오피스 유형별) */}
-          {["my-docs", "dept-docs", "hwp", "word", "excel", "ppt"].includes(activeNav) && (
+          {(activeNav === "my-docs" || activeNav === "dept-docs") && (
             <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-xl font-bold text-slate-900">
                     {NAV_ITEMS.find((n) => n.key === activeNav)?.label}
                   </h1>
-                  {activeNav === "hwp" && (
-                    <p className="text-sm text-slate-600 mt-1">
-                      HWP·HWPX 문서를 편집하거나 PDF로 저장하세요.
-                    </p>
-                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -1306,7 +1312,7 @@ export function App() {
                     onChange={(e) => void handleUploadHwpFile(e)}
                     className="hidden"
                   />
-                  {["hwp", "word", "excel", "ppt", "my-docs"].includes(activeNav) && (
+                  {activeNav === "my-docs" && (
                     <button
                       onClick={() => hwpUploadInputRef.current?.click()}
                       className="px-3.5 py-2 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
@@ -1317,10 +1323,6 @@ export function App() {
                   )}
                   <button
                     onClick={() => {
-                      if (activeNav === "hwp") setNewDocType("HWPX");
-                      else if (activeNav === "word") setNewDocType("DOCX");
-                      else if (activeNav === "excel") setNewDocType("XLSX");
-                      else if (activeNav === "ppt") setNewDocType("PPTX");
                       setCreateOpen(true);
                     }}
                     className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
@@ -1433,6 +1435,18 @@ export function App() {
             </section>
           )}
 
+          {currentSection === "erp" && (
+            <nav aria-label="하나복 행정" className="flex gap-1 border-b border-slate-200">
+              {(["erp", "approvals"] as const).map(key => (
+                <button key={key} aria-current={activeNav === key ? "page" : undefined}
+                  onClick={() => setActiveNav(key)}
+                  className="px-4 py-3 text-sm font-semibold border-b-2 border-transparent aria-[current=page]:border-indigo-600 aria-[current=page]:text-indigo-700">
+                  {key === "erp" ? "재정 · 예산" : "전자결재"}
+                </button>
+              ))}
+            </nav>
+          )}
+
           {/* 전자결재 통합 화면 (기존 eapproval 연동) */}
           {activeNav === "approvals" && approvals && (
             <Suspense fallback={<p>전자결재를 불러오는 중…</p>}>
@@ -1499,14 +1513,14 @@ export function App() {
 
           {/* 교적관리 · 회원 및 조직 (Hanabok Members) */}
           {activeNav === "members" && (
-            <Suspense fallback={<div className="p-6 text-sm text-slate-500">교적관리 모듈을 불러오는 중...</div>}>
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500">하나복 교적을 불러오는 중...</div>}>
               <MembersWorkspace key={me.user.id} me={me} />
             </Suspense>
           )}
 
           {/* 재정 · 예산 · 지출결의 (Hanabok ERP) */}
           {activeNav === "erp" && (
-            <Suspense fallback={<div className="p-6 text-sm text-slate-500">재정 ERP 모듈을 불러오는 중...</div>}>
+            <Suspense fallback={<div className="p-6 text-sm text-slate-500">하나복 행정을 불러오는 중...</div>}>
               <ErpWorkspace key={me.user.id} />
             </Suspense>
           )}
@@ -1793,16 +1807,8 @@ export function App() {
       {/* 새 문서 생성 모달 */}
       {renderCreateDocModal()}
       {/* 모바일 하단 빠른 내비게이션 (Phase 9 모바일 UX 최적화) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 py-1.5">
-        {(
-          [
-            { key: "home", label: "홈", icon: <Home className="w-5 h-5" /> },
-            { key: "my-docs", label: "문서", icon: <FolderClosed className="w-5 h-5" /> },
-            { key: "templates", label: "템플릿", icon: <LayoutTemplate className="w-5 h-5" /> },
-            { key: "approvals", label: "결재", icon: <CheckSquare className="w-5 h-5" /> },
-            { key: "data", label: "사역", icon: <BarChart3 className="w-5 h-5" /> },
-          ] as Array<{ key: NavKey; label: string; icon: ReactNode }>
-        ).map((tab) => {
+      {!inProduct && <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-4 py-1.5">
+        {NAV_ITEMS.slice(0, 4).map((tab) => {
           const active = activeNav === tab.key;
           return (
             <button
@@ -1814,11 +1820,11 @@ export function App() {
               }`}
             >
               {tab.icon}
-              <span className="mt-0.5">{tab.label}</span>
+              <span className="mt-0.5">{tab.label.replace("하나복 ", "")}</span>
             </button>
           );
         })}
-      </nav>
+      </nav>}
 
       {/* 오피스 문서 결재 상신 모달 */}
       {approvalDocTarget && (

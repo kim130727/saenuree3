@@ -152,3 +152,6 @@
 @media print {
   .church-home :is(header,nav,footer) { display: none; }
 }
+
+/* Let the office document list fill the host without widening dialogs. */
+.workspace .hanabok-office-root > * > .max-w-6xl.mx-auto { max-width: none; }
