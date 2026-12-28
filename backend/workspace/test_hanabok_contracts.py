@@ -1,4 +1,5 @@
 """Exercise the host contract before swapping any embedded product for a package."""
+import hashlib
 import json
 from pathlib import Path
 from string import Formatter
@@ -17,8 +18,9 @@ ROUTES = json.loads((ROOT / "contracts/v1/routes.json").read_text(encoding="utf-
 
 
 class HostContractTests(SimpleTestCase):
-    def test_embedded_versions(self):
+    def test_product_versions(self):
         products = json.loads((ROOT / "products.json").read_text(encoding="utf-8"))
+        lock = json.loads((ROOT / "frontend/package-lock.json").read_text(encoding="utf-8"))["packages"]
         repositories = {
             "office": "hanabok-office",
             "approval-erp": "hanabok-erp",
@@ -29,7 +31,17 @@ class HostContractTests(SimpleTestCase):
             with self.subTest(product=key):
                 product = products[key]
                 self.assertEqual(product["repository"], repository)
-                self.assertEqual(product["source"], "embedded")
+                self.assertEqual(product["source"], "package")
+                package = product["package"]
+                self.assertEqual(package, repository.replace("hanabok-", "@hanabok/"))
+                self.assertRegex(product["commit"], r"^[a-f0-9]{40}$")
+                archive = f"vendor/{repository}-{product['version']}.tgz"
+                self.assertEqual(lock[""]["dependencies"][package], "file:" + archive)
+                installed = lock["node_modules/" + package]
+                self.assertEqual(installed["resolved"], "file:" + archive)
+                self.assertEqual(installed["version"], product["version"])
+                digest = hashlib.sha256((ROOT / "frontend" / archive).read_bytes()).hexdigest()
+                self.assertEqual(digest, product["sha256"].lower())
                 self.assertEqual(product["api"], "v1")
                 self.assertRegex(product["version"], r"^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}$")
         self.assertEqual(products["approval-erp"]["members"], products["members"]["version"])

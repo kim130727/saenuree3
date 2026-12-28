@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:firestore": "node --test tests/firestore.rules.test.mjs",
     "build:office": "tsc -b && vite build --config vite.office.ts",
     "dev": "vite",
     "test": "tsc -p ../contracts/v1 && node --test tests/hanabok.test.mjs tests/office.test.mjs tests/devstudio.test.mjs tests/django.test.mjs",
@@ -18,11 +19,15 @@
     "@betteroffice/pptx-react": "0.6.1",
     "@betteroffice/xlsx-i18n": "0.6.1",
     "@betteroffice/xlsx-react": "0.6.1",
+    "@hanabok/erp": "file:vendor/hanabok-erp-0.1.0.tgz",
+    "@hanabok/members": "file:vendor/hanabok-members-0.1.0.tgz",
+    "@hanabok/office": "file:vendor/hanabok-office-0.1.0.tgz",
     "@rhwp/core": "^0.9.2",
     "@rhwp/editor": "^0.9.2",
     "docx": "^9.16.2",
     "dompurify": "^3.5.1",
     "exceljs": "^4.4.0",
+    "firebase": "13.5.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.469.0",
     "mammoth": "^1.13.1",
@@ -33,6 +38,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/dompurify": "^3.2.0",
     "@types/react": "^18.3.12",

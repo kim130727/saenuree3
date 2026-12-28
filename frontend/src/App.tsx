@@ -37,7 +37,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { apiRequest, workspaceApi } from "./api/client";
+import { workspaceApi } from "./api/client";
 import { ApprovalSubmitModal } from "./components/ApprovalSubmitModal";
 import { BulletinCmsWorkspace } from "./components/BulletinCmsWorkspace";
 import { ChurchDataWorkspace } from "./components/ChurchDataWorkspace";
@@ -48,8 +48,10 @@ import { TemplatesWorkspace } from "./components/TemplatesWorkspace";
 import { WorshipStudioWorkspace } from "./components/WorshipStudioWorkspace";
 
 const DevStudio = lazy(() => import("./devstudio/DevStudio"));
-const MembersWorkspace = lazy(() => import("./features/members/MembersWorkspace"));
-const ErpWorkspace = lazy(() => import("./features/erp/ErpWorkspace"));
+const MembersWorkspace = lazy(() => import("./plugins/members"));
+const ErpWorkspace = lazy(() => import("./plugins/erp"));
+const OfficeWorkspace = lazy(() => import("./plugins/office"));
+const ApprovalListCard = lazy(async () => ({ default: (await import("./plugins/erp")).ApprovalListCard }));
 const studioRoute = () => /^\/dev-studio(\/admin)?\/?$/.test(window.location.pathname);
 
 const HwpEditorPanel = lazy(() => import("./components/HwpEditorPanel"));
@@ -69,6 +71,7 @@ import type {
 
 type NavKey =
   | "home"
+  | "office"
   | "my-docs"
   | "dept-docs"
   | "hwp"
@@ -97,6 +100,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { key: "home", label: "홈", icon: <Home className="w-5 h-5" /> },
+  { key: "office", label: "하나복 오피스", icon: <FileText className="w-5 h-5" /> },
   { key: "my-docs", label: "내 문서", icon: <FolderClosed className="w-5 h-5" /> },
   { key: "dept-docs", label: "부서 문서", icon: <Users className="w-5 h-5" /> },
   { key: "hwp", label: "한글 (HWP/HWPX)", icon: <FileText className="w-5 h-5" /> },
@@ -153,7 +157,10 @@ export function App() {
   );
   const [standaloneLoadError, setStandaloneLoadError] = useState("");
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [activeNav, setActiveNav] = useState<NavKey>(studioRoute() ? "dev-studio" : entry.section === "approvals" ? "approvals" : "home");
+  const [activeNav, setActiveNav] = useState<NavKey>(() =>
+    studioRoute() ? "dev-studio" :
+      NAV_ITEMS.find(item => item.key === entry.section && item.key !== "dev-studio")?.key ?? "home"
+  );
   useEffect(() => {
     if (activeNav === "dev-studio" && !studioRoute()) {
       window.history.replaceState(null, "", "/dev-studio");
@@ -1120,7 +1127,7 @@ export function App() {
         </header>
 
         {/* 본문 컨텐츠 (모바일 하단 탭 공간 확보) */}
-        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className={["office", "members", "erp"].includes(activeNav) ? "flex-1 min-w-0 w-full p-3 pb-24 lg:pb-4" : "flex-1 p-4 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6"}>
           {dataError && <ConnectionError retry={refreshWorkspace} />}
           {/* 홈 대시보드 */}
           {activeNav === "home" && dashboard && (
@@ -1428,6 +1435,7 @@ export function App() {
 
           {/* 전자결재 통합 화면 (기존 eapproval 연동) */}
           {activeNav === "approvals" && approvals && (
+            <Suspense fallback={<p>전자결재를 불러오는 중…</p>}>
             <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1480,19 +1488,26 @@ export function App() {
                 />
               </div>
             </section>
+            </Suspense>
+          )}
+
+          {activeNav === "office" && (
+            <Suspense fallback={<p>하나복 오피스를 불러오는 중…</p>}>
+              <OfficeWorkspace key={me.user.id} me={me} onSubmitApproval={setApprovalDocTarget} />
+            </Suspense>
           )}
 
           {/* 교적관리 · 회원 및 조직 (Hanabok Members) */}
           {activeNav === "members" && (
             <Suspense fallback={<div className="p-6 text-sm text-slate-500">교적관리 모듈을 불러오는 중...</div>}>
-              <MembersWorkspace apiRequest={apiRequest} me={me} />
+              <MembersWorkspace key={me.user.id} me={me} />
             </Suspense>
           )}
 
           {/* 재정 · 예산 · 지출결의 (Hanabok ERP) */}
           {activeNav === "erp" && (
             <Suspense fallback={<div className="p-6 text-sm text-slate-500">재정 ERP 모듈을 불러오는 중...</div>}>
-              <ErpWorkspace apiRequest={apiRequest} />
+              <ErpWorkspace key={me.user.id} />
             </Suspense>
           )}
 
@@ -1842,57 +1857,6 @@ function StatCard({
       <div className="flex items-center gap-2 text-sm font-semibold"><span>{icon}</span>{label}</div>
       <div className={`text-3xl font-bold mt-2 ${accent}`}>{value}</div>
     </button>
-  );
-}
-
-function ApprovalListCard({
-  title,
-  items,
-  showActions = false,
-  onAction,
-}: {
-  title: string;
-  items: ApprovalSummaryItem[];
-  showActions?: boolean;
-  onAction?: (approvalId: number, action: "approve" | "reject") => Promise<void>;
-}) {
-  return (
-    <div className="approval-list rounded-xl border border-slate-200 p-4">
-      <h3 className="font-semibold text-sm text-slate-800 mb-3">{title}</h3>
-      {items.length === 0 ? (
-        <p className="text-xs text-slate-400 py-4 text-center">문서가 없습니다.</p>
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {items.map((item) => (
-            <li key={item.id} className="py-2 flex items-center justify-between gap-2 text-sm">
-              <a href={item.detail_url || `/approvals/${item.id}/`} className="truncate hover:text-indigo-600">
-                {item.title}
-              </a>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {showActions && onAction ? (
-                  <>
-                    <button
-                      onClick={() => void onAction(item.id, "approve")}
-                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      승인
-                    </button>
-                    <button
-                      onClick={() => void onAction(item.id, "reject")}
-                      className="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
-                    >
-                      반려
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-xs text-slate-500">{item.status_label}</span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 

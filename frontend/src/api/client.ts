@@ -16,6 +16,8 @@ function getCookie(name: string): string {
   return match ? decodeURIComponent(match[2]) : "";
 }
 
+export const getCsrfToken = () => getCookie("csrftoken") || cachedCsrfToken;
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || "GET").toUpperCase();
   const headers: Record<string, string> = {
@@ -23,7 +25,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   };
 
   if (method !== "GET" && method !== "HEAD") {
-    headers["Content-Type"] = headers["Content-Type"] || "application/json";
+    if (!(init.body instanceof FormData)) headers["Content-Type"] ??= "application/json";
     headers["X-CSRFToken"] = getCookie("csrftoken") || cachedCsrfToken;
   }
 

@@ -61,3 +61,57 @@ test("office demo keeps a private byte copy and rejects a stale save", async () 
   await assert.rejects(file.save(edit, etag), /CONFLICT/);
   assert.deepEqual(new Uint8Array((await file.read()).buffer), Uint8Array.of(2));
 });
+
+test("only the host initializes a single saenuree3 Firebase web app", async () => {
+  const { deleteApp, getApps } = await import("firebase/app");
+  const code = await readFile(new URL("../src/host/firebase.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(code, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText.replace('"firebase/app"', JSON.stringify(import.meta.resolve("firebase/app")));
+  const { initializeHostFirebase } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+  assert.equal(initializeHostFirebase({}), null);
+  const config = { projectId: "saenuree3", appId: "test-app", apiKey: "test-only" };
+  assert.throws(() => initializeHostFirebase({ ...config, projectId: "demo" }));
+  const app = initializeHostFirebase(config);
+  try {
+    assert.equal(initializeHostFirebase(config), app);
+    assert.throws(() => initializeHostFirebase({ ...config, appId: "another" }));
+    assert.equal(getApps().length, 1);
+  } finally {
+    await deleteApp(app);
+  }
+});
+
+test("Hanabok packages use host adapters without Firebase runtime dependencies", async () => {
+  for (const name of ["erp", "members", "office"]) {
+    const dir = new URL("../node_modules/@hanabok/" + name + "/", import.meta.url);
+    const pkg = JSON.parse(await readFile(new URL("package.json", dir), "utf8"));
+    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
+      assert.doesNotMatch(dep, /^(?:@firebase\/|firebase(?:$|-)|pg$|mysql|sqlite)/);
+    }
+    const plugin = await readFile(new URL("../src/plugins/" + name + ".tsx", import.meta.url), "utf8");
+    assert.doesNotMatch(plugin, /firebase|firestore|demo\/adapters/i);
+    assert.ok(plugin.includes("@hanabok/" + name));
+  }
+});
+
+test("host references use only the saenuree3 default database and church", async () => {
+  const { initializeApp, deleteApp } = await import("firebase/app");
+  const source = await readFile(new URL("../src/host/firestore.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText.replace('"firebase/firestore/lite"', JSON.stringify(import.meta.resolve("firebase/firestore/lite")));
+  const { hostCollections } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+  const app = initializeApp({ projectId: "saenuree3" });
+  try {
+    const refs = hostCollections(app);
+    assert.equal(refs.church.path, "churches/saenuree3");
+    for (const name of ["users","preferences","departments","members","documents","budgets","expenses"]) {
+      assert.equal(refs[name].path, "churches/saenuree3/" + name);
+      assert.equal(refs[name].firestore, refs.church.firestore);
+    }
+    assert.throws(() => hostCollections({ options: { projectId: "other" } }));
+  } finally {
+    await deleteApp(app);
+  }
+});

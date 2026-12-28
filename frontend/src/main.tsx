@@ -4,6 +4,7 @@ import "./index.css";
 import { OfficeStorage } from "./adapters/office/storage";
 import { workspaceApi } from "./api/client";
 import App from "./App";
+import "./host/services";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Provision access only from the trusted host after verifying the account.
+    function signedIn() {
+      return request.auth != null && request.auth.uid.size() > 0;
+    }
+    function grant() {
+      return get(/databases/$(database)/documents/churches/saenuree3/access/$(request.auth.uid)).data;
+    }
+    function active() {
+      return signedIn() && grant().active == true;
+    }
+    function holds(roles) {
+      return grant().roles.hasAny(roles);
+    }
+    function finance() {
+      return active() && holds(['CHURCH_ADMIN', 'FINANCE']);
+    }
+    function own(uid) {
+      return active() && request.auth.uid == uid;
+    }
+    function validPreferences() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['home', 'updatedAt'])
+        && data.home in ['home', 'office', 'members', 'erp', 'approvals']
+        && data.updatedAt == request.time;
+    }
+
+    match /churches/saenuree3 {
+      allow get: if active();
+      match /users/{uid} {
+        allow get: if own(uid);
+      }
+      match /preferences/{uid} {
+        allow get: if own(uid);
+        allow create, update: if own(uid) && validPreferences();
+      }
+      match /departments/{departmentId} {
+        allow read: if active();
+      }
+      // Directory summaries only. Pastoral notes and identity links stay server-only.
+      match /members/{memberId} {
+        allow read: if active() && holds(['CHURCH_ADMIN', 'PASTOR', 'MINISTER']);
+      }
+      match /documents/{documentId} {
+        allow read: if active() && resource.data.deleted == false && (
+          resource.data.ownerUid == request.auth.uid
+          || resource.data.visibility == 'OFFICIAL'
+          || (resource.data.visibility == 'DEPARTMENT'
+            && resource.data.departmentId in grant().departmentIds)
+          || holds(['CHURCH_ADMIN'])
+        );
+      }
+      match /budgets/{budgetId} {
+        allow read: if finance();
+      }
+      match /expenses/{expenseId} {
+        allow read: if finance() || (active() && resource.data.requesterUid == request.auth.uid);
+      }
+      // No client access to grants, approval lines, payments, audit or unlisted paths.
+      // The Django host must check current approval permissions for every action.
+    }
+  }
+}

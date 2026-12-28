@@ -4,6 +4,11 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 새누리3교회 전용 Firestore 기본 DB에 [공통 경로와 권한 규칙](docs/HANABOK_FIRESTORE.md), 조회 색인과 로컬 에뮬레이터 검사를 추가했다. 기존 업무 데이터는 이전하지 않았다.
+
+- saenuree3 본체에 단일 Firebase 웹 앱 초기화와 Office·ERP·Members 패키지 연결을 추가했다. 별도 제품 DB 없이 기존 호스트 API를 사용한다. [ADR-019](docs/DECISIONS.md)
+
+
 - [하나복 통합 개발 기획안](docs/HANABOK_PLAN.md)에 네 저장소의 개발 범위, 계정·교적 연결 및 지급 대기함 설계를 정리하고, v1 공통 타입과 메모리 예제를 추가했다. `scripts/check_hanabok.ps1`로 버전 조합, URL, 세션·권한, 백엔드 회귀, 프론트엔드 테스트와 빌드를 확인할 수 있다.
 
 - Office, ERP, Design, Community를 포함한 제품명을 Hanabok으로 통일했습니다.

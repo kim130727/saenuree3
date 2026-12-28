@@ -19,3 +19,8 @@ backups/
 /desktop/obj/
 /releases/
 /frontend/dist-office/
+.env.local
+.env.*.local
+firebase-debug*.log
+.firebase/
+firestore-debug*.log
