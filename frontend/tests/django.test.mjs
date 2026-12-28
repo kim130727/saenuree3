@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import worker from "../worker/django.mjs";
 
 const origin = "https://saenuree3.kim130727.workers.dev";
+test("missing chunks cannot cache SPA HTML and real scripts retain their headers", async () => {
+  const request = new Request(origin + "/assets/index-old.js");
+  for (const type of ["text/html; charset=utf-8", "application/javascript"]) {
+    const asset = new Response("content", { headers: { "Content-Type": type, "Cache-Control": "public, immutable" } });
+    const result = await worker.fetch(request, { ASSETS: { fetch: () => asset } });
+    if (type.startsWith("text/html")) {
+      assert.equal(result.status, 404);
+      assert.equal(result.headers.get("cache-control"), "no-store");
+    } else assert.equal(result, asset);
+  }
+});
 const env = {
   EA_AUTH: { limit: async () => ({ success: true }) },
   ASSETS: { fetch: () => new Response("SPA") },

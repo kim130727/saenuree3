@@ -519,6 +519,17 @@ export function App() {
     setViewMode("public");
   };
 
+  if (viewMode === "public") {
+    return (
+      <PublicChurchHome
+        isAuthenticated={Boolean(me?.authenticated)}
+        onEnterWorkspaceOrLogin={() =>
+          setViewMode("workspace")
+        }
+      />
+    );
+  }
+
   if (loadingAuth || (entry.auth && me?.authenticated && location.pathname.startsWith("/accounts/"))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-lg">
@@ -529,17 +540,6 @@ export function App() {
 
   if (sessionError) {
     return <div className="min-h-screen grid place-items-center"><ConnectionError retry={loadSession} /></div>;
-  }
-
-  if (viewMode === "public") {
-    return (
-      <PublicChurchHome
-        isAuthenticated={Boolean(me?.authenticated)}
-        onEnterWorkspaceOrLogin={() =>
-          setViewMode(me?.authenticated ? "workspace" : "login")
-        }
-      />
-    );
   }
 
   if (!me?.authenticated || !me.user || viewMode === "login") {

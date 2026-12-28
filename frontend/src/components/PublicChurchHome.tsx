@@ -93,19 +93,9 @@ export function PublicChurchHome({
     }
   };
 
-  if (failed) return <div className="min-h-screen grid place-items-center">
-    <ConnectionError retry={() => { setFailed(false); setAttempt(n => n + 1); }} />
-  </div>;
-  if (!homeData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600">
-        교회 SNS 소식을 불러오는 중...
-      </div>
-    );
-  }
-
-  const worship = homeData.sections.find(section => section.section_type === "WORSHIP_TIMES");
-  const latest = homeData.latest_bulletin;
+  const churchName = homeData?.church.name ?? "새누리3교회";
+  const worship = homeData?.sections.find(section => section.section_type === "WORSHIP_TIMES");
+  const latest = homeData?.latest_bulletin ?? null;
   const links = [
     { key: "sns", label: "홈", icon: Home },
     { key: "about", label: "교회 안내", icon: MapPin, detail: worship?.body.split("\n")[0] || "예배 시간과 위치" },
@@ -117,7 +107,7 @@ export function PublicChurchHome({
     window.scrollTo(0, 0);
   }
 
-  const feedItems = (homeData.social.latest_feed || []).filter((item) =>
+  const feedItems = (homeData?.social.latest_feed || []).filter((item) =>
     snsFilter === "all" ? true : item.provider === snsFilter
   );
 
@@ -125,7 +115,7 @@ export function PublicChurchHome({
     <div className="church-home min-h-screen pb-20 md:pb-0">
       <header className="sticky top-0 bg-white z-20 border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 min-h-20 flex items-center justify-between gap-3">
-          <button onClick={() => navigate("sns")} aria-label={homeData.church.name + " 홈"} className="church-wordmark" />
+          <button onClick={() => navigate("sns")} aria-label={churchName + " 홈"} className="church-wordmark" />
           <nav className="hidden md:flex gap-6 lg:gap-10 mx-auto">
             {links.map(({key,label}) => <button key={key} aria-current={tab === key ? "page" : undefined}
               onClick={() => navigate(key)}>{label}</button>)}
@@ -141,6 +131,12 @@ export function PublicChurchHome({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+        {failed ? (
+          <ConnectionError retry={() => { setFailed(false); setAttempt(n => n + 1); }} />
+        ) : !homeData ? (
+          <p role="status" className="py-12 text-center text-slate-600">교회 소식을 불러오는 중입니다.</p>
+        ) : (
+          <>
         {/* 첫 화면: 교회 SNS 최신 배포 기준 피드 */}
         {tab === "sns" && (
           <>
@@ -368,13 +364,15 @@ export function PublicChurchHome({
             )}
           </section>
         )}
+          </>
+        )}
       </main>
 
       <footer className="bg-white border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 py-8 flex gap-4 items-center text-sm text-slate-600">
           <img src="/saenuree3.jpg" width="56" height="56" alt="" />
           <div>
-            <strong>기독교한국침례회 {homeData.church.name}</strong>
+            <strong>기독교한국침례회 {churchName}</strong>
             <address className="not-italic mt-1">대전광역시 유성구 지족로148번길 5-25 리치프라자 1층 · <a href="tel:0428260699">042-826-0699</a></address>
           </div>
         </div>

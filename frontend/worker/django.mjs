@@ -6,6 +6,14 @@ const auth = /^\/(api\/v1\/auth|accounts)\/(login|signup)\/?$/;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // A missing Vite chunk must never become an immutable copy of index.html.
+    if (url.pathname.startsWith("/assets/")) {
+      const asset = await env.ASSETS.fetch(request);
+      if (asset.status === 404 || asset.headers.get("content-type")?.startsWith("text/html")) {
+        return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+      }
+      return asset;
+    }
     // Django still handles POSTs and enforces permissions on every protected page.
     if (request.method === "GET" && /^\/accounts\/(login|signup)\/?$/.test(url.pathname)) {
       return env.ASSETS.fetch(new Request(new URL("/", url), request));

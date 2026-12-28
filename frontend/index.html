@@ -8,9 +8,21 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/jpeg" href="/saenuree3.jpg" />
     <title>새누리3교회 — 사역 플랫폼</title>
+    <style>
+      #root:not(:empty) + #startup { display: none; }
+      #startup { position: fixed; inset: 0; display: grid; place-content: center; text-align: center;
+        background: #f8faf9; color: #174c3e; font: 16px system-ui, sans-serif; }
+      #startup button { padding: 12px; border: 0; border-radius: 10px; background: #19654f; color: white; cursor: pointer; }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>
+    <section id="startup" role="status">
+      <strong>새누리3교회</strong>
+      <p>화면이 열리지 않으면 다시 불러와 주세요.</p>
+      <button type="button" onclick="location.reload()">다시 불러오기</button>
+      <noscript>브라우저에서 자바스크립트를 허용해 주세요.</noscript>
+    </section>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

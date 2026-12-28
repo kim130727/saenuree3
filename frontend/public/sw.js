@@ -1,4 +1,4 @@
-const CACHE_NAME = "church-workspace-shell-v2";
+const CACHE_NAME = "church-workspace-shell-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -10,7 +10,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("church-workspace-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -33,6 +33,10 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
+        if (url.origin === self.location.origin && url.pathname.startsWith("/assets/") &&
+            response.headers.get("content-type")?.startsWith("text/html")) {
+          return fetch(event.request, { cache: "reload" });
+        }
         if (response.ok && url.origin === self.location.origin) {
           const clone = response.clone();
           void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
