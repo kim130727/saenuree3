@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import tarfile
 import zlib
@@ -43,7 +44,17 @@ def contract_hash(root=ROOT):
     return digest.hexdigest()
 
 
-def inspect_package(stream, package, version):
+RUNTIME = {
+    "react", "react-dom", "lucide-react", "exceljs", "jszip", "crc-32", "docx",
+    "dompurify", "fflate", "pdf-lib", "pptxgenjs", "saxes", "@rhwp/core", "@rhwp/editor",
+    "@betteroffice/fonts", "@betteroffice/docx-i18n", "@betteroffice/docx-react",
+    "@betteroffice/pptx-i18n", "@betteroffice/pptx-react", "@betteroffice/xlsx-i18n",
+    "@betteroffice/xlsx-react",
+}
+LEGACY_OFFICE = "d5b99abcbb3739d4c92f15d6c66a9ab2653330bef796afcc20dcc8354e529b11"
+
+
+def inspect_package(stream, package, version, *, legacy=False):
     seen = set()
     required = {"package/package.json", "package/dist/index.js"}
     total = 0
@@ -54,7 +65,7 @@ def inspect_package(stream, package, version):
             require(item.isfile() and parts[0] == "package" and len(parts) >= 2,
                     "invalid archive entry")
             require(all(p and not p.startswith(".") and not p.endswith((" ", "."))
-                        and p.lower() not in ("node_modules", "demo", "dist-demo")
+                        and p.lower() not in ("node_modules", "demo", "dist-demo", "functions")
                         and "\\" not in p and ":" not in p for p in parts), "unsafe path")
             require(parts[1:] in (["package.json"], ["README.md"], ["LICENSE"])
                     or (parts[1] == "dist" and len(parts) > 2), "unexpected package file")
@@ -64,10 +75,25 @@ def inspect_package(stream, package, version):
             require(name.casefold() not in seen, "duplicate file")
             seen.add(name.casefold())
             required.discard(name)
+            if parts[1] == "dist":
+                require(name.endswith((".js", ".d.ts", ".css", ".otf", ".wasm")),
+                        "unexpected distribution file")
+                if name.endswith(".js"):
+                    code = archive.extractfile(item).read()
+                    require(not re.search(rb"""firebaseapp\.com|firestore\.googleapis\.com|["']@?firebase[/\"']""",
+                                          code, re.I), "embedded Firebase access")
+                    require(legacy or not re.search(rb"(?:indexedDB|localStorage)\s*(?:\?\.|\.|\[)", code, re.I),
+                            "embedded local persistence")
             if name == "package/package.json":
                 meta = read_object(archive.extractfile(item))
                 require(meta.get("name") == package and meta.get("version") == version,
                         "package identity mismatch")
+                for group in ("dependencies", "peerDependencies", "optionalDependencies"):
+                    deps = meta.get(group, {})
+                    require(isinstance(deps, dict) and all(
+                        key in RUNTIME and isinstance(spec, str)
+                        and re.fullmatch(r"[0-9.x~^| <>=*]+", spec)
+                        for key, spec in deps.items()), "unapproved runtime dependency")
                 scripts = meta.get("scripts", {})
                 require(isinstance(scripts, dict) and not
                         {"preinstall", "install", "postinstall"}.intersection(scripts),
@@ -113,7 +139,7 @@ def verify(manifest, asset, *, product, repository, tag, commit, root=ROOT):
         require(digest.hexdigest() == sha, "asset hash mismatch")
         stream.seek(0)
         with gzip.GzipFile(fileobj=stream) as unpacked:
-            inspect_package(unpacked, package, version)
+            inspect_package(unpacked, package, version, legacy=same and sha == LEGACY_OFFICE)
             # Read through the gzip trailer to detect truncation and CRC failures.
             require(not unpacked.read(1024 * 1024).strip(b"\0") and not unpacked.read(1),
                     "unexpected trailing data")

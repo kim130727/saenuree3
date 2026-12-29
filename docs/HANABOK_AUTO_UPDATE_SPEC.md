@@ -1,6 +1,6 @@
 # 하나복 통합 자동 업데이트 및 버전 관리 시스템 개발 명세서 v1.2
 
-- 상태: 3단계 웹 패키지 자동 업데이트에 Firebase 검증 기준 적용
+- 상태: 4단계 제품 자동 출시 구현 및 5단계 로컬 통합·복구 시험
 - 작성일: 2026-12-29
 - 대상: saenuree3, hanabok-office, hanabok-erp, hanabok-members
 - 개발 방식: 독립 제품 개발 + 중앙 통합 검증 + 관리자 승인 기반 운영 배포
@@ -552,7 +552,7 @@ Hanabok Office / ERP / Members
 | HUB-008~011 | scripts/check_hanabok.ps1, Firestore 규칙, frontend 테스트 | Linux 검증, 실제 로드 확인, 실패 보고, 후보 PR, 최신 main 필수 검사 |
 | HUB-012~013 | docs/CLOUDFLARE_DEPLOY.md와 9절 | 외부 자동 배포 설정 실사, 승인 분리, 배포 기록과 복구 리허설 |
 
-현재 3단계 실행 기준은 8.2절과 20절을 따른다.
+위 표는 최초 조사 기준이다. 이후 진행 상황은 20~21절을 따른다.
 
 ### 19.2 계약 해시와 호환성
 
@@ -592,6 +592,13 @@ CLI는 순서대로 manifest와 tgz 경로를 받고 --product, --repository, --
 - 호스트 전용 GitHub App에 저장소 콘텐츠와 PR 쓰기 권한을 부여하고 HANABOK_PR_APP_ID 변수와 HANABOK_PR_APP_PRIVATE_KEY 비밀값을 설정한다. 제품 알림용 앱 키와 분리한다. main에 최신 기준 통합 검사를 필수로 지정하고 브랜치 보호와 배포 트리거를 확인한 뒤 활성화한다.
 - 설치된 Office 빌드와 호스트가 같은 상위 폴더에 있을 때 `python -m scripts.hanabok.rehearse_office`로 임시 패치 버전을 시험한다. 실제 게시, 브랜치 변경, PR 생성은 수행하지 않는다.
 - 향후 보완할 사항은 실패 이력의 영속화와 제품별 격리 재시도다. 현재는 하나의 검증 실패로 그 실행의 전체 후보를 중단한다. 실제 원격 이벤트에서 PR 생성·재실행까지 확인하기 전에는 AT-01과 AT-06을 완료로 표시하지 않는다.
+
+## 21. 세 제품 자동 출시와 통합 복구 시험
+
+- 통합 환경의 모든 영속 데이터와 인증은 saenuree3 Firebase가 담당한다. Office·ERP·Members는 기능 패키지만 제공한다. 독립 앱의 Firebase 설정, Functions, DB 파일 및 데모는 가져오지 않는다. 업무 데이터 쓰기는 호스트 포트와 권한 규칙을 구현하고 검증한 뒤 연결한다.
+- 세 제품은 PR과 main에서 웹 패키지를 검사한다. main에 포함된 커밋의 안정 태그와 패키지 버전이 일치하면 GitHub Release를 만들고 호스트에 알린다. 원격 태그 발행과 실제 업데이트 PR 검증은 남아 있다.
+- 각 제품에서 npm ci와 npm run build를 마친 뒤 같은 상위 폴더의 saenuree3에서 `python -m scripts.hanabok.rehearse_products`를 실행한다. Python jsonschema, Node 24, Chrome, Java 21과 Firebase CLI가 필요하다. 기존 설치본을 읽고 임시 폴더에 다음 패치 번호와 가상 커밋으로 후보를 만든다.
+- 후보 검증, 중복 처리, 설치·잠금 파일·해시 대조, 제품 진입점 빌드, Firebase 에뮬레이터 시험과 웹 빌드를 수행한다. 이어 원래 products.json과 패키지 목록·잠금 파일·vendor를 복구해 같은 검사를 반복한다. 운영 배포 복구는 9.3절에 따라 별도로 승인한다.
 
 ---
 

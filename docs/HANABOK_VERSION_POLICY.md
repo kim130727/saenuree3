@@ -50,3 +50,10 @@ python scripts/hanabok/check_hanabok_ci.py
 3. 검증한 압축 파일만 `frontend/vendor/`에 두고 `frontend`에서 `npm.cmd install ./vendor/<파일명>.tgz`로 갱신한다. `products.json`의 버전, 커밋과 SHA-256을 맞추고 `scripts/hanabok/check_hanabok_ci.py`로 검증한다. `package-lock.json`과 실제 설치 버전을 확인한다. 매니페스트의 숫자 변경만으로는 업데이트되지 않는다.
 4. 호스트 통합 검사, 각 제품의 인수 시험과 Firestore 에뮬레이터 권한 검사를 실시한다. 패키지 갱신은 운영 데이터나 보안 규칙을 변경하지 않는다. API·DB 변경이 필요하면 호스트에서 별도 호환성 및 가상 데이터 업그레이드 시험을 진행한다.
 5. 오류 시 이전 호스트 커밋과 잠금 파일·패키지 조합을 복원해 재검사한다. 변경된 DB는 구버전 코드와 호환되는지 먼저 판단한다. 복구는 별도 복사본에서 시험하며 운영 DB를 자동으로 되돌리지 않는다. 운영 배포·DB 변경·외부 게시와 유료 서비스 활성화는 별도 승인 후 진행한다.
+
+## 세 제품 자동 출시와 통합 복구 시험
+
+- 통합 환경의 모든 영속 데이터와 인증은 saenuree3 Firebase가 담당한다. Office·ERP·Members는 기능 패키지만 제공한다. 독립 앱의 Firebase 설정, Functions, DB 파일 및 데모는 가져오지 않는다. 업무 데이터 쓰기는 호스트 포트와 권한 규칙을 구현하고 검증한 뒤 연결한다.
+- 세 제품은 PR과 main에서 웹 패키지를 검사한다. main에 포함된 커밋의 안정 태그와 패키지 버전이 일치하면 GitHub Release를 만들고 호스트에 알린다. 원격 태그 발행과 실제 업데이트 PR 검증은 남아 있다.
+- 각 제품에서 npm ci와 npm run build를 마친 뒤 같은 상위 폴더의 saenuree3에서 `python -m scripts.hanabok.rehearse_products`를 실행한다. Python jsonschema, Node 24, Chrome, Java 21과 Firebase CLI가 필요하다. 기존 설치본을 읽고 임시 폴더에 다음 패치 번호와 가상 커밋으로 후보를 만든다.
+- 후보 검증, 중복 처리, 설치·잠금 파일·해시 대조, 제품 진입점 빌드, Firebase 에뮬레이터 시험과 웹 빌드를 수행한다. 이어 원래 products.json과 패키지 목록·잠금 파일·vendor를 복구해 같은 검사를 반복한다. 운영 배포 복구는 통합 명세 9.3절에 따라 별도로 승인한다.

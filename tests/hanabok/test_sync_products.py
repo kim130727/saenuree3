@@ -67,6 +67,11 @@ class SyncTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
     def test_real_lockfile_update(self):
+        for selected in (("office", "members"), ("erp",), ("members",)):
+            with self.subTest(selected=selected):
+                self.check_lockfile_update(selected)
+
+    def check_lockfile_update(self, selected):
         import hashlib
         import tarfile
         import io
@@ -75,7 +80,7 @@ class SyncTests(unittest.TestCase):
             tmp = Path(tmp)
             products = json.loads((sync.ROOT / "products.json").read_text("utf8"))
             updates = []
-            for key in ("office", "members"):
+            for key in selected:
                 meta = {"name":"@hanabok/"+key, "version":"0.99.0"}
                 file = tmp / ("hanabok-" + key + "-0.99.0.tgz")
                 with tarfile.open(file, "w:gz") as tar:
@@ -93,8 +98,8 @@ class SyncTests(unittest.TestCase):
             for key, item in products.items():
                 name = f"{item['repository']}-{item['version']}.tgz"
                 deps[item["package"]] = "file:vendor/" + name
-                if key == "approval-erp":
-                    # Keep a local third product with no registry dependencies.
+                if item["package"].split("/")[-1] not in selected:
+                    # Keep unchanged products local without registry dependencies.
                     with tarfile.open(front / "vendor" / name, "w:gz") as tar:
                         data = json.dumps({"name":item["package"],"version":item["version"]}).encode()
                         info = tarfile.TarInfo("package/package.json")
@@ -104,7 +109,13 @@ class SyncTests(unittest.TestCase):
             (front / "package-lock.json").write_text('{"lockfileVersion":3,"packages":{}}')
             sync.assemble(host, tmp / "out", updates)
             result = json.loads((tmp / "out/products.json").read_text("utf8"))
-            self.assertEqual(result["approval-erp"]["members"], "0.99.0")
-            self.assertEqual(result["approval-erp"]["version"], products["approval-erp"]["version"])
-            self.assertEqual(result["office"]["version"], "0.99.0")
+            self.assertEqual(result["approval-erp"]["members"], result["members"]["version"])
+            for product, key in sync.KEYS.items():
+                if product in selected:
+                    self.assertEqual(result[key]["version"], "0.99.0")
+                else:
+                    expected = products[key].copy()
+                    if product == "erp":
+                        expected["members"] = result["members"]["version"]
+                    self.assertEqual(result[key], expected)
             self.assertEqual(products, json.loads((sync.ROOT / "products.json").read_text("utf8")))

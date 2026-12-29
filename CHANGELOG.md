@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- Office·ERP·Members의 DB 의존성 및 산출물 검사와 네 화면의 내보내기 빌드 검사를 추가했다. 세 제품 업데이트와 기존 버전 복구를 임시 호스트에서 시험할 수 있다.
+
 - 공개 홈에 Firebase 이메일 회원가입·로그인·로그아웃과 에뮬레이터 시험을 추가했다. [ADR-024](docs/DECISIONS.md)
 
 - 기존 앱 서버와 SQL 연동을 제거했다. 공개 홈페이지를 유지하고 기존 문서·결재 서비스를 중단했다. [ADR-023](docs/DECISIONS.md)

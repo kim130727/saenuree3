@@ -26,12 +26,12 @@ class ReleaseTests(unittest.TestCase):
         (self.host / "products.json").write_text(json.dumps(products), encoding="utf8")
         self.pack()
 
-    def pack(self, extra=None, **overrides):
+    def pack(self, extra=None, code=b"export {};", **overrides):
         self.path = self.root / self.m["asset"]
         meta = {"name": self.m["package"], "version": self.m["version"], **overrides}
         with tarfile.open(self.path, "w:gz") as archive:
             for name, data in [("package/package.json", json.dumps(meta).encode()),
-                               ("package/dist/index.js", b"export {};")]:
+                               ("package/dist/index.js", code)]:
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
@@ -41,6 +41,22 @@ class ReleaseTests(unittest.TestCase):
 
     def check(self):
         return v.verify(self.m, self.path, root=self.host, **self.evidence)
+
+    def test_host_owns_persistence(self):
+        for options in (
+            dict(dependencies={"firebase": "^11"}),
+            dict(optionalDependencies={"sqlite3": "5"}),
+            dict(peerDependencies={"react": "npm:firebase@11"}),
+            dict(extra=tarfile.TarInfo("package/dist/firebase.json")),
+            dict(extra=tarfile.TarInfo("package/dist/schema.sql")),
+            dict(code=b'import "firebase/auth"'),
+            dict(code=b"indexedDB.open('drafts')"),
+            dict(code=b"indexedDB?.open()"),
+            dict(code=b"localStorage['key']=1"),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.pack(**options)
+                self.check()
 
     def test_new(self):
         v.Draft202012Validator.check_schema(v.SCHEMA)

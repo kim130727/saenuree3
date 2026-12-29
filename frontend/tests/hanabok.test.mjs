@@ -115,3 +115,23 @@ test("host references use only the saenuree3 default database and church", async
     await deleteApp(app);
   }
 });
+
+test("host can bundle the installed product entry points together", async () => {
+  const { build } = await import("vite");
+  const result = await build({
+    configFile: false,
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: "tests/product-entry.js", formats: ["es"], fileName: "integration" },
+      rollupOptions: {
+        external: id => /^(?:react(?:-dom)?(?:\/|$)|@betteroffice\/|@rhwp\/)/.test(id),
+      },
+    },
+  });
+  const chunk = result[0].output.find(item => item.isEntry);
+  assert.deepEqual(chunk.exports.sort(), [
+    "ApprovalListCard", "ErpWorkspace", "HanabokOfficeWorkspace", "MembersWorkspace",
+  ]);
+});
