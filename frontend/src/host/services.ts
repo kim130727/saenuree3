@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { browserSessionPersistence, connectAuthEmulator, initializeAuth } from "firebase/auth";
 import { initializeHostFirebase } from "./firebase";
 import { hostCollections } from "./firestore";
+import { createLiteHostWorkspacePorts } from "./ports";
 
 const demo = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR === "true";
 function configure() {
@@ -23,7 +24,11 @@ function services() {
     if (!app) return null;
     const auth = initializeAuth(app, { persistence: browserSessionPersistence });
     if (demo) connectAuthEmulator(auth, "http://127.0.0.1:19099", { disableWarnings: true });
-    return { auth, firestore: demo ? null : hostCollections(app) };
+    return {
+      auth,
+      firestore: demo ? null : hostCollections(app),
+      workspacePorts: demo ? null : createLiteHostWorkspacePorts(app),
+    };
   } catch {
     console.warn("Firebase 설정을 확인하세요. 공개 홈페이지는 계속 이용할 수 있습니다.");
     return null;
@@ -33,3 +38,4 @@ function services() {
 const host = services();
 export const auth = host?.auth ?? null;
 export const firestore = host?.firestore ?? null;
+export const workspacePorts = host?.workspacePorts ?? null;

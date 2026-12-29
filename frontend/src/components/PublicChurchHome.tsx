@@ -46,7 +46,7 @@ const publicInfo: Awaited<ReturnType<typeof workspaceApi.publicHome>> = {
   social: { accounts: [], latest_feed: [], youtube: [], instagram: [] },
 };
 
-export function PublicChurchHome({ account }: { account?: ReactNode }) {
+export function PublicChurchHome({ account, notice }: { account?: ReactNode; notice?: ReactNode }) {
   const homeData = publicInfo;
   const [selectedBulletin, setSelectedBulletin] = useState<{
     title: string;
@@ -107,9 +107,7 @@ export function PublicChurchHome({ account }: { account?: ReactNode }) {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          문서 저장과 전자결재는 준비 중입니다. 교회 업무 권한은 회원가입 후 별도 승인이 필요합니다.
-        </p>
+        {notice}
         {tab === "sns" && (
           <>
             <section className="meadow">

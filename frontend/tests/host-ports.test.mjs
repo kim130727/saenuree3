@@ -169,3 +169,72 @@ test("host workspace ports fail closed for privileged writes unless trusted serv
   ]);
   assert.throws(() => ports.createLiteHostWorkspacePorts({ options: { projectId: "other" } }));
 });
+
+test("host workspace ports checkApproval distinguishes approved vs permission-denied accounts", async () => {
+  const firestoreLiteUrl = JSON.stringify(import.meta.resolve("firebase/firestore/lite"));
+  const firestoreHelper = await loadTs("../src/host/firestore.ts", {
+    '"firebase/firestore/lite"': firestoreLiteUrl,
+  });
+  const ports = await loadTs("../src/host/ports.ts", {
+    '"firebase/firestore/lite"': firestoreLiteUrl,
+    '"./firestore"': JSON.stringify(
+      "data:text/javascript;base64," +
+        Buffer.from(`export const churchPath = ${JSON.stringify(firestoreHelper.churchPath)};`).toString("base64"),
+    ),
+  });
+
+  const deniedPorts = ports.createHostWorkspacePorts({
+    db: {},
+    collection: (_root, name) => ({ name }),
+    doc: (...args) => ({ args }),
+    getDoc: async () => {
+      const err = new Error("Missing or insufficient permissions.");
+      err.code = "permission-denied";
+      throw err;
+    },
+    getDocs: async () => ({ docs: [] }),
+    query: () => ({}),
+    where: () => ({}),
+    setDoc: async () => {},
+    serverTimestamp: () => "TS",
+  });
+  assert.deepEqual(await deniedPorts.access.checkApproval("unapproved-uid"), {
+    approved: false,
+    church: null,
+    profile: null,
+  });
+
+  const approvedPorts = ports.createHostWorkspacePorts({
+    db: {},
+    collection: (_root, name) => ({ name }),
+    doc: (parent, id) => ({ parent, id }),
+    getDoc: async (ref) => {
+      if (ref.id === "churches/saenuree3") {
+        return {
+          exists: () => true,
+          id: "saenuree3",
+          data: () => ({ name: "새누리3교회", schemaVersion: 1, timeZone: "Asia/Seoul", currency: "KRW" }),
+        };
+      }
+      if (ref.parent?.name === "users" && ref.id === "alice") {
+        return { exists: () => true, id: "alice", data: () => ({ displayName: "김새누리", departmentIds: ["a"] }) };
+      }
+      return { exists: () => false, id: "", data: () => null };
+    },
+    getDocs: async (col) => ({
+      docs: [{ id: col.name + "-1", data: () => ({ name: "샘플" }) }],
+    }),
+    query: () => ({}),
+    where: () => ({}),
+    setDoc: async () => {},
+    serverTimestamp: () => "TS",
+  });
+
+  const approved = await approvedPorts.access.checkApproval("alice");
+  assert.equal(approved.approved, true);
+  assert.equal(approved.church.name, "새누리3교회");
+  assert.equal(approved.profile.displayName, "김새누리");
+  assert.deepEqual((await approvedPorts.departments.list()).map((d) => d.id), ["departments-1"]);
+  assert.deepEqual((await approvedPorts.members.list()).map((m) => m.id), ["members-1"]);
+  assert.deepEqual((await approvedPorts.budgets.list()).map((b) => b.id), ["budgets-1"]);
+});

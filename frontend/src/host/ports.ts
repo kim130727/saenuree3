@@ -10,10 +10,53 @@ import {
   setDoc as liteSetDoc,
   where as liteWhere,
 } from "firebase/firestore/lite";
-import { churchPath, type WorkspacePreferences } from "./firestore";
+import { churchPath, type ChurchSettings, type WorkspacePreferences } from "./firestore";
 
 export const VALID_HOME_VIEWS = ["home", "office", "members", "erp", "approvals"] as const;
 export type HomeView = (typeof VALID_HOME_VIEWS)[number];
+
+export interface UserProfileSummary {
+  id: string;
+  displayName?: string;
+  email?: string;
+  departmentIds?: string[];
+}
+
+export interface DepartmentSummary {
+  id: string;
+  name?: string;
+  code?: string;
+}
+
+export interface MemberSummary {
+  id: string;
+  name?: string;
+  status?: string;
+  departmentName?: string;
+  position?: string;
+}
+
+export interface BudgetSummary {
+  id: string;
+  fiscalYear?: number;
+  name?: string;
+  departmentId?: string;
+  allocatedAmount?: number;
+  usedAmount?: number;
+}
+
+export interface ApprovalCheckResult {
+  approved: boolean;
+  church: ChurchSettings | null;
+  profile: UserProfileSummary | null;
+}
+
+export function isPermissionDeniedError(error: unknown): boolean {
+  const code = (error as { code?: string })?.code;
+  if (code === "permission-denied" || code === "PERMISSION_DENIED") return true;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /permission[-_\s]?denied|missing or insufficient permissions/i.test(message);
+}
 
 export interface DocumentSummary {
   id: string;
@@ -109,11 +152,59 @@ export function createHostWorkspacePorts(
   trustedService?: Partial<TrustedWorkspaceService>,
 ) {
   const church = ops.doc(ops.db, churchPath);
+  const usersCol = ops.collection(church, "users");
   const preferencesCol = ops.collection(church, "preferences");
+  const departmentsCol = ops.collection(church, "departments");
+  const membersCol = ops.collection(church, "members");
   const documentsCol = ops.collection(church, "documents");
+  const budgetsCol = ops.collection(church, "budgets");
   const expensesCol = ops.collection(church, "expenses");
 
   return {
+    access: {
+      async checkApproval(uid: string): Promise<ApprovalCheckResult> {
+        const cleanUid = requireNonEmpty(uid, "uid");
+        try {
+          const churchSnap = await ops.getDoc(church);
+          const churchData = churchSnap.exists() ? (churchSnap.data() as ChurchSettings) : null;
+          let profile: UserProfileSummary | null = null;
+          try {
+            const userSnap = await ops.getDoc(ops.doc(usersCol, cleanUid));
+            profile = userSnap.exists() ? mapDoc<UserProfileSummary>(userSnap) : null;
+          } catch (err) {
+            if (!isPermissionDeniedError(err)) throw err;
+          }
+          return { approved: true, church: churchData, profile };
+        } catch (err) {
+          if (isPermissionDeniedError(err)) {
+            return { approved: false, church: null, profile: null };
+          }
+          throw err;
+        }
+      },
+    },
+
+    departments: {
+      async list(): Promise<DepartmentSummary[]> {
+        const snap = await ops.getDocs(departmentsCol);
+        return snap.docs.map((item) => mapDoc<DepartmentSummary>(item));
+      },
+    },
+
+    members: {
+      async list(): Promise<MemberSummary[]> {
+        const snap = await ops.getDocs(membersCol);
+        return snap.docs.map((item) => mapDoc<MemberSummary>(item));
+      },
+    },
+
+    budgets: {
+      async list(): Promise<BudgetSummary[]> {
+        const snap = await ops.getDocs(budgetsCol);
+        return snap.docs.map((item) => mapDoc<BudgetSummary>(item));
+      },
+    },
+
     preferences: {
       async get(uid: string): Promise<WorkspacePreferences | null> {
         const cleanUid = requireNonEmpty(uid, "uid");
@@ -216,6 +307,8 @@ export function createHostWorkspacePorts(
     },
   };
 }
+
+export type HostWorkspacePorts = ReturnType<typeof createHostWorkspacePorts>;
 
 export function createLiteHostWorkspacePorts(
   app: FirebaseApp,
