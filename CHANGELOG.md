@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 6단계 운영 승인 배포 워크플로(`.github/workflows/hanabok-deploy.yml`), 배포 기록 스키마·CLI(`scripts/hanabok/deploy_record.py`), 격리 롤백 후보 생성 도구(`scripts/hanabok/prepare_rollback.py`)와 단위 테스트를 추가했다. [ADR-026](docs/DECISIONS.md)
+
 - Office·ERP·Members의 DB 의존성 및 산출물 검사와 네 화면의 내보내기 빌드 검사를 추가했다. 세 제품 업데이트와 기존 버전 복구를 임시 호스트에서 시험할 수 있다.
 
 - 공개 홈에 Firebase 이메일 회원가입·로그인·로그아웃과 에뮬레이터 시험을 추가했다. [ADR-024](docs/DECISIONS.md)

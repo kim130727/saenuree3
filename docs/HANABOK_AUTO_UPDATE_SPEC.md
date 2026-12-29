@@ -1,6 +1,6 @@
 # 하나복 통합 자동 업데이트 및 버전 관리 시스템 개발 명세서 v1.2
 
-- 상태: 4단계 제품 자동 출시 구현 및 5단계 로컬 통합·복구 시험
+- 상태: 6단계 운영 승인 배포 체계 로컬 구현 및 검증 완료 (원격 승인·첫 배포 대기)
 - 작성일: 2026-12-29
 - 대상: saenuree3, hanabok-office, hanabok-erp, hanabok-members
 - 개발 방식: 독립 제품 개발 + 중앙 통합 검증 + 관리자 승인 기반 운영 배포
@@ -599,6 +599,15 @@ CLI는 순서대로 manifest와 tgz 경로를 받고 --product, --repository, --
 - 세 제품은 PR과 main에서 웹 패키지를 검사한다. main에 포함된 커밋의 안정 태그와 패키지 버전이 일치하면 GitHub Release를 만들고 호스트에 알린다. 원격 태그 발행과 실제 업데이트 PR 검증은 남아 있다.
 - 각 제품에서 npm ci와 npm run build를 마친 뒤 같은 상위 폴더의 saenuree3에서 `python -m scripts.hanabok.rehearse_products`를 실행한다. Python jsonschema, Node 24, Chrome, Java 21과 Firebase CLI가 필요하다. 기존 설치본을 읽고 임시 폴더에 다음 패치 번호와 가상 커밋으로 후보를 만든다.
 - 후보 검증, 중복 처리, 설치·잠금 파일·해시 대조, 제품 진입점 빌드, Firebase 에뮬레이터 시험과 웹 빌드를 수행한다. 이어 원래 products.json과 패키지 목록·잠금 파일·vendor를 복구해 같은 검사를 반복한다. 운영 배포 복구는 9.3절에 따라 별도로 승인한다.
+
+## 22. 6단계 운영 승인 배포 및 복구 준비
+
+- `.github/workflows/hanabok-deploy.yml`을 추가했다. `push`나 `pull_request`가 아닌 `workflow_dispatch` 전용이며, 지정한 `target_sha`가 `main` HEAD와 일치할 때만 실행된다.
+- 1단계 `verify` 잡은 시크릿 없이 전체 통합 검증(`unittest`, `check_hanabok_ci.py`)을 다시 실행하고 `scripts/hanabok/deploy_record.py`로 `PENDING` 배포 기록 아티팩트를 생성한다.
+- 2단계 `deploy` 잡은 GitHub 보호 환경(`environment: production`)의 명시적 승인 후에만 실행되며, Cloudflare Workers 정적 번들(`wrangler deploy --config wrangler.jsonc`)만 배포한다. Firestore 보안 규칙, 색인 및 운영 데이터는 배포하지 않는다.
+- `schemas/deployment-record.schema.json`과 `scripts/hanabok/deploy_record.py`는 호스트 커밋, 이전 커밋, `products.json`·`package.json`·`package-lock.json` SHA-256, 세 제품의 버전·커밋·해시, 계약 해시, 배포 상태(`PENDING`, `DEPLOYED`, `DEPLOY_FAILED`, `ROLLED_BACK`)를 검증·기록한다. 배포 실패 시 `DEPLOY_FAILED` 상태와 복구 명령을 요약에 남긴다.
+- `scripts/hanabok/prepare_rollback.py`는 실패 배포 기록(`--from-record`) 또는 검증된 이전 호스트 커밋(`--target-commit`)에서 `products.json`, `frontend/package.json`, `frontend/package-lock.json`과 세 `frontend/vendor/*.tgz`만 격리된 출력 폴더로 추출한다. `contracts/v1` 계약 해시가 현재 `HEAD`와 다르면 자동 복구를 차단하고, `firestore.rules` 및 운영 DB는 복구 대상에서 제외한다.
+- 실제 첫 운영 배포 전에는 GitHub 저장소에서 `production` Environment 필수 승인자, `CLOUDFLARE_API_TOKEN` 시크릿, `CLOUDFLARE_ACCOUNT_ID` 및 `VITE_FIREBASE_*` 변수 설정과 Cloudflare Workers의 기존 Git 자동 배포 비활성화 여부를 먼저 확인한다.
 
 ---
 
