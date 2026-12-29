@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
+from scripts.hanabok.check_deploy_readiness import check_local
 from scripts.hanabok.deploy_record import (
     build_record,
     main as deploy_record_main,
@@ -241,6 +242,12 @@ class DeployWorkflowGuardrailTests(unittest.TestCase):
         # AT-17: never deploys Firebase rules, indexes, or DB
         self.assertNotIn("firebase deploy", workflow)
         self.assertIn("wrangler deploy --config wrangler.jsonc", workflow)
+
+    def test_local_readiness_check_passes_for_host_and_workflows(self):
+        results = {item["name"]: item["status"] for item in check_local(ROOT)}
+        self.assertEqual(results["host_integrity"], "PASS")
+        self.assertEqual(results["workflow_guardrails"], "PASS")
+        self.assertEqual(results["cloudflare_git_autodeploy"], "MANUAL_CHECK")
 
 
 if __name__ == "__main__":

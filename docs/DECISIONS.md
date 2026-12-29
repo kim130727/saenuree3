@@ -166,3 +166,8 @@ Worker와 Vite는 회원 로그인과 가입 주소의 GET 요청에 업무 공�
 - 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)는 `workflow_dispatch`로만 실행하며 `main` 병합이 자동 배포로 이어지지 않게 한다. 지정한 40자 `target_sha`가 `main` HEAD와 일치하는지 확인하고 통합 검증을 통과한 뒤에만 `environment: production` 승인 단계로 진행한다.
 - 배포 대상은 Cloudflare Workers 정적 자산(`wrangler.jsonc`)으로 한정하며, 웹 패키지 배포 및 롤백 경로에서 `firebase deploy`나 Firestore 규칙·데이터 변경을 실행하지 않는다.
 - 모든 배포 시도와 결과(`PENDING`, `DEPLOYED`, `DEPLOY_FAILED`, `ROLLED_BACK`)는 `schemas/deployment-record.schema.json` 규격으로 기록해 아티팩트로 보존하고, 실패 시 `scripts/hanabok/prepare_rollback.py`로 직전 검증 커밋의 웹 패키지 조합만 격리 추출해 재검증 후 복구한다.
+
+## ADR-027 — 읽기 전용 업데이트 현황 화면과 규칙 준수 Firebase 호스트 포트 (2026-12-29)
+
+- 7단계 관리자 업데이트 현황(`/#updates`)은 브라우저로 GitHub 토큰을 전달하지 않으며, 번들된 `products.json`(main 병합 기준)과 운영자가 선택한 `deploy-record.json` 아티팩트(운영 배포 기준)를 분리해 대조한다. 성도·재정·결재 데이터는 이 화면과 격리한다.
+- Firebase 기반 문서·지출 조회 및 환경설정 저장은 `frontend/src/host/ports.ts`에 집중하고 `firestore.rules`의 쿼리 제약(`deleted == false`, `visibility`, `departmentId`, `requesterUid`)을 코드 수준에서 강제한다. 문서 쓰기·결재 상신·승인·지급 확정은 신뢰된 서버(`TrustedWorkspaceService`)가 연결되기 전까지 기본 차단(`HostPortDisabledError`)을 유지한다.

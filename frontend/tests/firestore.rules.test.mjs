@@ -130,3 +130,53 @@ test("department and requester list queries are constrained to granted records",
   await assertSucceeds(getDocs(query(expenses,where("requesterUid","==","alice"))));
   await assertFails(getDocs(query(expenses,where("requesterUid","==","bob"))));
 });
+
+test("host workspace ports execute rule-compliant Firestore queries and preference writes", async () => {
+  const ts = (await import("typescript")).default;
+  const firestoreLiteUrl = JSON.stringify(import.meta.resolve("firebase/firestore/lite"));
+  const raw = (await readFile(new URL("../src/host/ports.ts", import.meta.url), "utf8"))
+    .replaceAll('"firebase/firestore/lite"', firestoreLiteUrl)
+    .replaceAll(
+      '"./firestore"',
+      JSON.stringify("data:text/javascript;base64," + Buffer.from('export const churchPath = "churches/saenuree3";').toString("base64")),
+    );
+  const { outputText } = ts.transpileModule(raw, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  const { createHostWorkspacePorts } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+
+  const makePorts = (uid) =>
+    createHostWorkspacePorts({
+      db: as(uid),
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      query,
+      where,
+      setDoc,
+      serverTimestamp,
+    });
+
+  const alice = makePorts("alice");
+  await assertSucceeds(alice.preferences.saveHome("alice", "office"));
+  const pref = await assertSucceeds(alice.preferences.get("alice"));
+  assert.equal(pref.home, "office");
+
+  const official = await assertSucceeds(alice.documents.listOfficial());
+  assert.deepEqual(official.map((d) => d.id), ["public"]);
+  const deptDocs = await assertSucceeds(alice.documents.listDepartment("a"));
+  assert.deepEqual(deptDocs.map((d) => d.id), ["shared"]);
+  const myExpenses = await assertSucceeds(alice.approvals.listMyExpenses("alice"));
+  assert.deepEqual(myExpenses.map((e) => e.id), ["x"]);
+  await assertFails(alice.approvals.listAllExpenses());
+
+  const bob = makePorts("bob");
+  const bobMine = await assertSucceeds(bob.documents.listMine("bob"));
+  assert.equal(bobMine.length, 3);
+  await assertFails(bob.documents.listDepartment("a"));
+
+  const finance = makePorts("finance");
+  const allExpenses = await assertSucceeds(finance.approvals.listAllExpenses());
+  assert.deepEqual(allExpenses.map((e) => e.id), ["x"]);
+});

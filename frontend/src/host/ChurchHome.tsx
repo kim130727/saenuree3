@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { LoginView } from "../components/LoginView";
 import { PublicChurchHome } from "../components/PublicChurchHome";
+import { AdminUpdateStatusView } from "./AdminUpdateStatusView";
 import { auth } from "./services";
 
 function route() {
   const path = location.pathname.replace(/[/]$/, "");
   if (location.hash === "#signup" || path === "/accounts/signup") return "signup";
   if (location.hash === "#login" || path === "/accounts/login") return "login";
+  if (location.hash === "#updates") return "updates";
   return "home";
 }
 
@@ -28,11 +30,15 @@ export function ChurchHome() {
   }, []);
 
   useEffect(() => {
-    if (user && page !== "home") {
+    if (user && (page === "login" || page === "signup")) {
       history.replaceState(null, "", "/");
       setPage("home");
     }
   }, [user, page]);
+
+  if (page === "updates") {
+    return <AdminUpdateStatusView userEmail={user?.email ?? null} />;
+  }
 
   if (page !== "home" && user === null) {
     return <LoginView key={page} auth={auth} signup={page === "signup"} />;
@@ -51,6 +57,7 @@ export function ChurchHome() {
   return <PublicChurchHome account={
     <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
       {user === undefined ? <span role="status">계정 확인 중…</span> : user ? <>
+        <a href="#updates" className="hidden lg:inline-block rounded-xl border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50">업데이트 현황</a>
         <span className="hidden lg:block max-w-48 truncate">{user.email}</span>
         <button onClick={logout} className="rounded-xl border border-emerald-800 px-3">로그아웃</button>
         {logoutError && <span role="alert">로그아웃에 실패했습니다. 다시 시도해 주세요.</span>}

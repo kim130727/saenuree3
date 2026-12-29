@@ -9,7 +9,7 @@
     "test:firestore": "node --test tests/firestore.rules.test.mjs",
     "build:office": "tsc -b && vite build --config vite.office.ts",
     "dev": "vite",
-    "test": "tsc -p ../contracts/v1 && node --test tests/hanabok.test.mjs tests/office.test.mjs tests/devstudio.test.mjs tests/static.test.mjs",
+    "test": "tsc -p ../contracts/v1 && node --test tests/hanabok.test.mjs tests/office.test.mjs tests/devstudio.test.mjs tests/static.test.mjs tests/host-ports.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
