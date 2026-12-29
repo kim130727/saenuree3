@@ -13,6 +13,7 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 *.sql
+*.pem
 backend/media/
 backend/logs/
 backend/media/workspace_storage/
