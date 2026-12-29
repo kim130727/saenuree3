@@ -1,5 +1,7 @@
 # saenuree3 첫 개발 지침
 
+> **이전 설계 기록** · 기존 서버 연결과 업무 기능을 중단했다. 이 문서의 서버 실행·배포 절차는 현재 적용하지 않는다. [현재 실행 방법](../README.md)
+
 [통합 기획안](HANABOK_PLAN.md) · [공통 구조](HANABOK_ARCHITECTURE.md) · [연동 규격](HANABOK_API_CONTRACTS.md) · [검증 명령](HANABOK_VERSION_POLICY.md)
 
 ## 호스트에 남는 업무

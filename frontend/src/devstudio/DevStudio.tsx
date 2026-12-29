@@ -30,7 +30,7 @@ function TaskForm({ task, save, close }: {
         .map(([key, label]) => <label key={key} className="block">{label}
           <textarea className={input} name={key} required maxLength={2000} defaultValue={task?.[key]}
             placeholder={key === "allowed_paths" ? "예: frontend/src/App.tsx" : undefined} />
-          {key === "allowed_paths" && <small>frontend/src, frontend/tests, backend/workspace, backend/devstudio, docs 하위 경로만 허용합니다.</small>}
+          {key === "allowed_paths" && <small>frontend/src, frontend/tests, docs 하위 경로만 허용합니다.</small>}
         </label>)}
       <div className="grid gap-3 sm:grid-cols-2">
         <label>우선순위<select name="priority" className={input} defaultValue={task?.priority ?? 2}>
@@ -38,7 +38,6 @@ function TaskForm({ task, save, close }: {
         </select></label>
         <label>검사<select name="check_id" className={input} defaultValue={task?.check_id}>
           <option value="frontend-build">프론트엔드 테스트 및 빌드</option>
-          <option value="backend-tests">Django 테스트</option>
         </select></label>
       </div>
       <p>낮은 위험의 업무만 등록하세요. 개인정보·인증 키·운영 데이터는 입력하지 마세요.</p>

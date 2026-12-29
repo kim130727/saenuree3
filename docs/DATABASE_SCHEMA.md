@@ -1,5 +1,7 @@
 # 데이터베이스 설계 (`DATABASE_SCHEMA.md`)
 
+> **이전 설계 기록** · 기존 서버 연결과 업무 기능을 중단했다. 이 문서의 서버 실행·배포 절차는 현재 적용하지 않는다. [현재 실행 방법](../README.md)
+
 ## 1. 설계 원칙
 
 1. **기존 모델 보존**: `accounts.Profile`, `approvals.Document`, `approvals.DocumentLine`, `approvals.Attachment`는 기존 테이블과 컬럼을 그대로 유지한다.

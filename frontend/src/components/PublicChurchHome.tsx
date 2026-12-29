@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { ConnectionError } from "./ConnectionError";
+import { useState, type ReactNode } from "react";
 import DOMPurify from "dompurify";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -8,14 +7,13 @@ import {
   MapPin,
   ExternalLink,
   Instagram,
-  LogIn,
   Printer,
   Share2,
   Home,
   Type,
   Youtube,
 } from "lucide-react";
-import { workspaceApi } from "../api/client";
+import type { workspaceApi } from "../api/client";
 
 function resolveInstagramEmbedPath(embedId: string, externalUrl: string): string {
   if (embedId && /^(reel|p)\/[A-Za-z0-9_-]+$/.test(embedId)) {
@@ -36,18 +34,20 @@ function resolveInstagramEmbedPath(embedId: string, externalUrl: string): string
   return "";
 }
 
-interface PublicChurchHomeProps {
-  isAuthenticated: boolean;
-  onEnterWorkspaceOrLogin: () => void;
-}
+// Public information stays available without a session or a server request.
+const publicInfo: Awaited<ReturnType<typeof workspaceApi.publicHome>> = {
+  church: { id: 0, name: "새누리3교회", slug: "saenuree3" },
+  sections: [{
+    id: 1, section_type: "LOCATION", title: "오시는 길", subtitle: "새누리3교회",
+    body: "대전광역시 유성구 지족로148번길 5-25 리치프라자 1층\n문의 042-826-0699",
+    display_order: 1,
+  }],
+  latest_bulletin: null,
+  social: { accounts: [], latest_feed: [], youtube: [], instagram: [] },
+};
 
-export function PublicChurchHome({
-  isAuthenticated,
-  onEnterWorkspaceOrLogin,
-}: PublicChurchHomeProps) {
-  const [homeData, setHomeData] = useState<Awaited<ReturnType<typeof workspaceApi.publicHome>> | null>(
-    null
-  );
+export function PublicChurchHome({ account }: { account?: ReactNode }) {
+  const homeData = publicInfo;
   const [selectedBulletin, setSelectedBulletin] = useState<{
     title: string;
     service_date: string;
@@ -59,24 +59,6 @@ export function PublicChurchHome({
   const [copiedMsg, setCopiedMsg] = useState("");
   const [tab, setTab] = useState<"sns" | "bulletin" | "about">("sns");
   const [snsFilter, setSnsFilter] = useState<"all" | "youtube" | "instagram">("all");
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void workspaceApi
-      .publicHome()
-      .then((home) => {
-        if (!active) return;
-        setHomeData(home);
-        if (home.latest_bulletin) {
-          setSelectedBulletin(home.latest_bulletin);
-        }
-      })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [attempt]);
-
   const shareUrl =
     typeof window !== "undefined" && selectedBulletin
       ? `${window.location.origin}${selectedBulletin.public_path}`
@@ -98,8 +80,8 @@ export function PublicChurchHome({
   const latest = homeData?.latest_bulletin ?? null;
   const links = [
     { key: "sns", label: "홈", icon: Home },
-    { key: "about", label: "교회 안내", icon: MapPin, detail: worship?.body.split("\n")[0] || "예배 시간과 위치" },
-    { key: "bulletin", label: "이번 주 주보", icon: BookOpen, detail: latest?.service_date || "전자주보 보기" },
+    { key: "about", label: "교회 안내", icon: MapPin, detail: worship?.body.split("\n")[0] || "위치와 연락처" },
+    { key: "bulletin", label: "이번 주 주보", icon: BookOpen, detail: latest?.service_date || "현재 제공 중단" },
   ] as const;
   function navigate(key: typeof tab) {
     if (key === "bulletin") setSelectedBulletin(latest);
@@ -120,24 +102,14 @@ export function PublicChurchHome({
             {links.map(({key,label}) => <button key={key} aria-current={tab === key ? "page" : undefined}
               onClick={() => navigate(key)}>{label}</button>)}
           </nav>
-          <button
-            onClick={onEnterWorkspaceOrLogin}
-            className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <LogIn className="w-4 h-4" />
-            {isAuthenticated ? "업무 공간" : "로그인"}
-          </button>
+          {account}
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {failed ? (
-          <ConnectionError retry={() => { setFailed(false); setAttempt(n => n + 1); }} />
-        ) : !homeData ? (
-          <p role="status" className="py-12 text-center text-slate-600">교회 소식을 불러오는 중입니다.</p>
-        ) : (
-          <>
-        {/* 첫 화면: 교회 SNS 최신 배포 기준 피드 */}
+        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          문서 저장과 전자결재는 준비 중입니다. 교회 업무 권한은 회원가입 후 별도 승인이 필요합니다.
+        </p>
         {tab === "sns" && (
           <>
             <section className="meadow">
@@ -165,7 +137,7 @@ export function PublicChurchHome({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">교회 소식</h2>
-              <div className="flex items-center gap-2">
+              {homeData.social.latest_feed.length > 0 && <div className="flex items-center gap-2">
                 {(
                   [
                     { key: "all", label: "전체" },
@@ -186,14 +158,14 @@ export function PublicChurchHome({
                     {pill.label}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
 
             {/* 통합 SNS 최신 피드 그리드 */}
             {feedItems.length === 0 ? (
               <section className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
                 <p className="text-base font-semibold text-slate-800">
-                  아직 등록된 교회 SNS 게시물이 없습니다.
+                  교회 소식 자동 연동이 잠시 중단되었습니다.
                 </p>
               </section>
             ) : (
@@ -295,7 +267,7 @@ export function PublicChurchHome({
           <section className="bg-white rounded-2xl border border-slate-200 p-6 lg:p-8 space-y-6">
             {!selectedBulletin ? (
               <div className="py-12 text-center text-slate-500 text-sm">
-                아직 발행된 공개 전자주보가 없습니다.
+                전자주보는 현재 제공되지 않습니다.
               </div>
             ) : (
               <>
@@ -363,8 +335,6 @@ export function PublicChurchHome({
               </>
             )}
           </section>
-        )}
-          </>
         )}
       </main>
 

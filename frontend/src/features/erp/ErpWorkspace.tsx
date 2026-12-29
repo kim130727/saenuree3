@@ -53,11 +53,6 @@ interface ExpenseItem {
   approval_status: string | null;
 }
 
-function getCsrfToken(): string {
-  const match = document.cookie.match(/(^| )csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[2]) : "";
-}
-
 function fmtWon(val: number | null | undefined): string {
   if (val === null || val === undefined) return "미편성";
   return `${val.toLocaleString("ko-KR")}원`;
@@ -163,29 +158,8 @@ export default function ErpWorkspace({ apiRequest }: { apiRequest: ApiRequest })
     { income: 0, expense: 0, reserved: 0, executed: 0, available: 0 },
   );
 
-  async function handleBudgetUpload(file: File) {
-    setError("");
-    setNotice("");
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("year", String(currentVersion?.fiscal_year || 2027));
-      const res = await fetch("/api/v1/erp/budget-imports/", {
-        method: "POST",
-        credentials: "include",
-        headers: { "X-CSRFToken": getCsrfToken() },
-        body: form,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.detail || "예산 파일 업로드 실패");
-      const s = json.batch.summary;
-      setNotice(
-        `예산 파일 스테이징 완료 (${json.batch.filename}): 수입 ${fmtWon(s.recalculated_income)}, 지출 ${fmtWon(s.recalculated_expense)}, 수식오류 ${s.formula_error_count}건`,
-      );
-      await loadAll(selectedVersionId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "예산 업로드 오류");
-    }
+  async function handleBudgetUpload(_file: File) {
+    setError("파일 업로드가 중단되었습니다.");
   }
 
   async function handleApproveVersion() {

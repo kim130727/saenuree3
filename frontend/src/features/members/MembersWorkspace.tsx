@@ -74,11 +74,6 @@ interface ImportBatchResponse {
   };
 }
 
-function getCsrfToken(): string {
-  const match = document.cookie.match(/(^| )csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[2]) : "";
-}
-
 export default function MembersWorkspace({ me, apiRequest }: { me: MeResponse; apiRequest: ApiRequest }) {
   const [data, setData] = useState<MembersListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -251,25 +246,8 @@ export default function MembersWorkspace({ me, apiRequest }: { me: MeResponse; a
     }
   }
 
-  async function handleStageImport(file: File) {
-    setError("");
-    setNotice("");
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/v1/members/imports/", {
-        method: "POST",
-        credentials: "include",
-        headers: { "X-CSRFToken": getCsrfToken() },
-        body: form,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.detail || "가져오기 스테이징 실패");
-      setStagedBatch(json.batch);
-      setNotice(`파일 스테이징 완료: 신규 ${json.batch.summary.valid_rows}건, 중복 ${json.batch.summary.duplicate_rows}건, 오류 ${json.batch.summary.error_rows}건`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "교적 파일 업로드에 실패했습니다.");
-    }
+  async function handleStageImport(_file: File) {
+    setError("파일 업로드가 중단되었습니다.");
   }
 
   async function handleApplyImport() {

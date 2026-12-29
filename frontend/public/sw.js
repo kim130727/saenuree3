@@ -1,4 +1,4 @@
-const CACHE_NAME = "church-workspace-shell-v3";
+const CACHE_NAME = "church-workspace-shell-v5";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -20,6 +20,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   // 보안 원칙: 인증/결재/문서 API 응답은 절대 Service Worker에 캐시하지 않는다.
   if (
+    url.origin !== self.location.origin ||
     event.request.method !== "GET" ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/approvals/") ||

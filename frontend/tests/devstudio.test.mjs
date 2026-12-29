@@ -17,7 +17,7 @@ test("guided exports pin the reservation, scope and verification instructions", 
   for (const provider of providers) {
     const prompt = promptFor({ ...task, run: { ...run, provider } });
     for (const text of [provider, "guided", run.base_sha, "task/CH-2/run-9", task.allowed_paths,
-      task.acceptance, "npm run build", "AGENTS.md", "backend/approvals/**"]) {
+      task.acceptance, "npm run build", "AGENTS.md", "firestore.rules"]) {
       assert.ok(prompt.includes(text));
     }
   }

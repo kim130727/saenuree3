@@ -1,12 +1,12 @@
 # 하나복 공통 아키텍처와 시작 순서
 
-[기획안](HANABOK_PLAN.md) · [API 현재와 제안](HANABOK_API_CONTRACTS.md) · [버전 정책](HANABOK_VERSION_POLICY.md)
+[기획안](HANABOK_PLAN.md) · [이전 API 기록](HANABOK_API_CONTRACTS.md) · [버전 정책](HANABOK_VERSION_POLICY.md)
 
 ## 저장소별 작업표
 
 | 작업 폴더 | 먼저 읽을 지침 | 첫 화면 또는 API | 적용할 공통 타입 |
 |---|---|---|---|
-| `C:\projects\saenuree3` | [호스트](HANABOK_HOST_HANDOVER.md) | 연결 심사와 본인 조회, 재정 담당자 지급 목록 | 각 제품 인터페이스를 구현하는 Django API 연결 코드 |
+| saenuree3 | [호스트](HANABOK_FIRESTORE.md) | 교회 공개 홈페이지 | 호스트 Firebase 앱과 공통 인터페이스 |
 | `C:\projects\hanabok-members` | [교적](HANABOK_MEMBERS_HANDOVER.md) | 내 교적, 연결 신청 검토 | `MembersPort`, `LinkReviewPort` |
 | `C:\projects\hanabok-erp` | [전자결재 & ERP](HANABOK_ERP_HANDOVER.md) | 지급 대기함, 지출결의 작성 | `PaymentsPort` 및 후속 결재 인터페이스 |
 | `C:\projects\hanabok-office` | [오피스](HANABOK_OFFICE_HANDOVER.md) | DOCX 파일 열기, 편집, 저장 | `OfficeFilePort` |
@@ -21,11 +21,10 @@ flowchart TB
     end
     Component -. "화면과 타입만 패키징" .-> UI
     subgraph host["교회별 설치 · saenuree3"]
-      UI["통합 React 앱과 제품 패키지"] --> Adapter["호스트 어댑터 · 쿠키와 CSRF"]
-      Adapter --> Worker["기존 Cloudflare Worker"]
-      Worker --> Backend["Django · 인증, 권한, 업무 규칙, 감사"]
-      Backend --> DB[("통합 DB")]
-      Backend --> Storage["파일 저장소"]
+      UI["제품 패키지"] -. "후속 개발" .-> Adapter["호스트 어댑터"]
+      Worker["정적 Worker"] --> Home["교회 공개 홈페이지"]
+      Home --> Firebase["Firebase 앱 초기화"]
+      Adapter -. "권한 검증 후" .-> Firebase
     end
     Editor["Windows 앱 · 공통 편집기"] --> Local["사용자가 선택한 로컬 파일"]
 ```

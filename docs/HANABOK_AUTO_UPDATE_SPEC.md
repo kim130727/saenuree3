@@ -1,6 +1,6 @@
-# 하나복 통합 자동 업데이트 및 버전 관리 시스템 개발 명세서 v1.1
+# 하나복 통합 자동 업데이트 및 버전 관리 시스템 개발 명세서 v1.2
 
-- 상태: 0~1단계 구현 기준 확정, 이후 단계는 계획
+- 상태: 3단계 웹 패키지 자동 업데이트에 Firebase 검증 기준 적용
 - 작성일: 2026-12-29
 - 대상: saenuree3, hanabok-office, hanabok-erp, hanabok-members
 - 개발 방식: 독립 제품 개발 + 중앙 통합 검증 + 관리자 승인 기반 운영 배포
@@ -42,7 +42,7 @@
 | kim130727/hanabok-members | @hanabok/members | 0.1.0 | 교적관리 UI |
 | kim130727/saenuree3 | church-workspace-frontend | 0.1.0 (프런트엔드) | 통합 호스트 |
 
-네 저장소 모두 공개 저장소로 확인되었다. 호스트는 React/TypeScript/Vite 프런트엔드와 Django 백엔드의 모듈형 구조를 유지한다.
+네 저장소 모두 공개 저장소로 확인되었다. 웹 패키지의 공통 데이터 연동 대상은 호스트의 Firebase 앱과 기본 Firestore다. 기존 앱 서버와 Worker의 전달 경로를 제거했다. 공개 홈과 Firebase 이메일 인증을 제공하며 문서 저장·결재는 중단한다. 이 명세는 웹 패키지 업데이트를 다루며 운영 앱의 데이터 이관을 포함하지 않는다.
 
 ### 2.1 기존 패키지 연결 방식
 
@@ -61,7 +61,7 @@
 - products.json: 제품별 package, version, repository, source, api, sha256, commit
 - contracts/v1/: 공통 계약과 가상 예제
 - docs/HANABOK_VERSION_POLICY.md: 버전·검증·복구 정책
-- scripts/check_hanabok.ps1: Django 회귀 테스트 및 프런트엔드 테스트·빌드
+- scripts/hanabok/check_hanabok_ci.py: 패키지 설치 확인, 웹 테스트, Firestore 규칙 검사와 빌드
 
 products.json의 ERP 키는 approval-erp이며, 별도의 members 필드를 호환 교적 버전으로 사용한다. 기존 키와 의미를 보존해야 한다.
 
@@ -230,7 +230,7 @@ GitHub REST API의 repository_dispatch를 사용하여 제품 Release가 게시�
 | HUB-005 | 현재 products.json과 비교해 중복·다운그레이드 차단 | P0 |
 | HUB-006 | 업데이트 작업을 직렬화하고 기반 브랜치 최신 상태 재확인 | P0 |
 | HUB-007 | vendor 파일과 package.json, package-lock.json, products.json 일괄 갱신 | P0 |
-| HUB-008 | 호스트 API 계약·Django 회귀·프런트엔드 테스트·빌드 실행 | P0 |
+| HUB-008 | 호스트 API 계약·Firestore 권한 검사·프런트엔드 테스트·빌드 실행 | P0 |
 | HUB-009 | 성공 시 버전 변경 및 검증 결과를 포함한 PR 자동 생성 | P0 |
 | HUB-010 | 실패 시 main·운영 환경 변경 금지 및 오류 기록 | P0 |
 | HUB-011 | PR 병합 직전 최신 main 기준 필수 통합 검증 다시 실행 | P0 |
@@ -269,32 +269,27 @@ GitHub REST API의 repository_dispatch를 사용하여 제품 Release가 게시�
 | VAL-001 | 패키지 무결성 | Release SHA-256, products.json, 설치 패키지가 대응 |
 | VAL-002 | 버전·태그·commit | 세 값이 manifest와 일치 |
 | VAL-003 | API Contract | 기존 contracts/v1 소비자와 호환 |
-| VAL-004 | Django 회귀 | accounts, approvals, workspace, erp, members 테스트 통과 |
+| VAL-004 | Firebase 앱 격리 | 호스트 단일 앱과 기본 DB, 제품별 직접 SDK 의존 금지 검사 통과 |
 | VAL-005 | 프런트엔드 계약 및 단위 테스트 | npm test 통과 |
 | VAL-006 | 운영 빌드 | npm run build 성공 |
 | VAL-007 | 실제 제품 로드 | 외부 패키지가 로드되고 기존 fallback이 문제를 숨기지 않음 |
 | VAL-008 | React·스타일·동적 자산 | 중복 로딩, 주요 스타일 충돌, 자산 누락 없음 |
 | VAL-009 | 권한 및 연결 | 비인가 요청 차단, 사용자 전환·교적 연결·전자결재 권한 보존 |
 | VAL-010 | 통합 업무 시나리오 | 전자결재→ERP 지급대기, 교적 조회 및 문서 편집 등 기존 지원 흐름 정상 |
-| VAL-011 | PostgreSQL 전용 검사 | 격리 테스트 DB에서 경쟁 상태 및 행 잠금 확인 |
-| VAL-012 | 마이그레이션 탐지 | UI 패키지 변경에 불필요한 Django 모델 변경 없음 |
+| VAL-011 | Firestore 규칙 | 로컬 에뮬레이터에서 교회·부서·역할 경계, 비활성 계정 및 결재·지급 직접 쓰기 차단 |
+| VAL-012 | 변경 범위 | 제품 목록, npm 의존성·잠금 파일과 신규 tgz만 반영한다. 운영 데이터와 보안 규칙은 배포하지 않는다 |
 
 ### 8.2 CI 실행 환경
 
-기존 scripts/check_hanabok.ps1는 Windows 로컬 환경의 .venv Scripts 경로와 npm.cmd를 사용한다. 따라서 Linux 러너에서 그대로 실행된다고 가정하지 않는다.
-
-권장: 기존 로컬 스크립트를 유지하면서 CI용 크로스플랫폼 래퍼(scripts/check_hanabok_ci.sh 또는 Python 스크립트)를 추가한다. 기존 검증 범위와 동일하게 구성한다. 초기 명령 예시는 다음과 같다.
+제품 업데이트는 Node 24, Java 21, Firebase CLI와 독립 Python 검증 도구로 실행한다. Django, SQL 서비스, 운영 계정은 필요하지 않다. 기존 업무 화면은 타입 검사를 유지하며 공개 앱에 포함하지 않는다.
 
 ```bash
-uv sync --project backend --frozen
-(cd backend && uv run --frozen python manage.py test accounts approvals workspace -v 2)
-(cd backend && uv run --frozen python manage.py test erp members -v 2)
-npm ci --prefix frontend
-npm test --prefix frontend
-npm run build --prefix frontend
+python -m pip install -r scripts/hanabok/requirements.txt
+python -m unittest discover -s tests/hanabok -v
+python scripts/hanabok/check_hanabok_ci.py
 ```
 
-실제 CI 구성 전 Python/Node/uv 버전, Django 로컬 테스트 설정, PostgreSQL 환경 변수 및 프로젝트 현재 경로를 확인한다. DB 테스트는 임시 테스트 데이터와 격리 DB만 사용한다. SQLite로 빠른 검사를 먼저 수행할 수 있으나 PostgreSQL 전용 검사를 건너뛴 경우 전체 검증 성공으로 표시하지 않는다.
+검사 전용 복제본에서 실행한다. npm ci로 설치하고 제품별 버전·경로·해시를 확인한다. 웹 단위 테스트 후 demo-saenuree3에서 Chrome으로 가입·로그인·로그아웃을 검증하고 가상 데이터로 권한 규칙을 검사한다. 인증은 127.0.0.1:19099, Firestore는 127.0.0.1:19173을 사용한다. 검사 실패 또는 에뮬레이터 시작 실패 시 PR을 만들지 않는다. 운영 Firebase 프로젝트에 대한 인증이나 배포는 수행하지 않는다.
 
 ## 9. 배포 및 롤백
 
@@ -321,9 +316,9 @@ DETECTED -> VERIFIED_ASSET -> CANDIDATE -> TESTING -> PR_READY
 
 - main 병합과 실제 운영 배포 권한을 분리한다.
 - GitHub Actions 수동 실행 또는 보호된 배포 환경 등 실제 요금제에서 지원·검증된 승인 절차를 선택한다.
-- Cloudflare Workers와 Render Django 각각의 Git 연동 상태를 확인한다. main 자동 배포가 이미 설정되어 있다면, 운영 승인 정책과 충돌하지 않도록 먼저 배포 트리거를 조사하고 승인된 배포 경로로 별도 조정한다. 설정 변경은 사용자 승인 후 진행한다.
+- Cloudflare Workers와 과거 호스팅의 Git 연동 상태를 확인한다. main 자동 배포가 이미 설정되어 있다면, 운영 승인 정책과 충돌하지 않도록 먼저 배포 트리거를 조사하고 승인된 배포 경로로 별도 조정한다. 설정 변경은 사용자 승인 후 진행한다.
 - UI 패키지 업데이트가 운영 DB 스키마 변경으로 이어지지 않도록 한다.
-- Django 백엔드 API 변경이 필요할 경우 별도 호환성 PR, 데이터 이관 테스트 및 운영 승인 절차를 거친다.
+- Firebase 연동 변경이 필요할 경우 별도 호환성 PR, 데이터 이관 테스트 및 운영 승인 절차를 거친다.
 - GitHub Actions는 배포 명령을 실행할 수 있지만 실제 기존 호스팅 구조와 비밀값은 작업 시작 시 확인한다.
 
 ### 9.3 복구 절차
@@ -448,7 +443,7 @@ concurrency:
 | AT-06 | 동일 태그/버전/해시 재알림 | 중복 PR 없이 종료 |
 | AT-07 | 동일 버전의 다른 해시 | 불변성 위반으로 중단 |
 | AT-08 | 호환되지 않는 계약 변경 | 통합 검증 실패, 기존 운영 유지 |
-| AT-09 | 통합 Django 권한 테스트 실패 | 병합 및 운영 배포 차단 |
+| AT-09 | Firestore 규칙 테스트 실패 | 병합 및 운영 배포 차단 |
 | AT-10 | 동시 3개 제품 알림 | 최신 후보 재조회 및 직렬 검증, 잠금 파일 충돌 방지 |
 | AT-11 | 이벤트 발송 실패 | 정기 재확인 또는 수동 실행으로 후보 복구 |
 | AT-12 | PR 이후 main 변경 | 최신 main 기준 재검증 전 병합 금지 |
@@ -456,7 +451,7 @@ concurrency:
 | AT-14 | 승인된 배포 실패 | 실패 기록, 직전 검증 조합으로 복구 절차 제공 |
 | AT-15 | 외부 PR | 시크릿·쓰기 권한·운영 데이터 접근 금지 |
 | AT-16 | Office Windows 앱 | 웹 패키지 업데이트가 Windows 설치판을 변경하지 않음 |
-| AT-17 | DB 스키마 변경 시험 | 운영 DB 자동 변경 없음 |
+| AT-17 | 업데이트 변경 범위 시험 | 운영 데이터·규칙·색인 자동 변경 없음 |
 
 P0 항목과 AT-01~17을 실증한 후 운영 전환한다. 시험 결과에는 실행 날짜, 대상 SHA, 테스트 결과 및 로그 링크를 남긴다. 미실행 항목은 완료로 표시하지 않는다.
 
@@ -475,7 +470,7 @@ Hanabok Office / ERP / Members
     독립DB   독립DB  독립DB
 ```
 
-교회별 환경, 데이터베이스, 관리자 권한과 배포 이력은 분리한다. 공통 제품 업데이트가 개별 교회의 개인정보·재정 데이터를 중앙으로 전송하지 않는다. v1.1에서는 새누리3 한 곳만 대상으로 검증하고, 다중 교회 구독 레지스트리와 안정/미리보기 채널, 선택적 장기지원 버전은 후속 설계로 남긴다.
+교회별 환경, 데이터베이스, 관리자 권한과 배포 이력은 분리한다. 공통 제품 업데이트가 개별 교회의 개인정보·재정 데이터를 중앙으로 전송하지 않는다. v1.2에서는 새누리3 한 곳만 대상으로 검증하고, 다중 교회 구독 레지스트리와 안정/미리보기 채널, 선택적 장기지원 버전은 후속 설계로 남긴다.
 
 ## 16. Codex 작업 지침
 
@@ -542,22 +537,22 @@ Hanabok Office / ERP / Members
 
 | 저장소 | HEAD 앞 12자리 | 기존 코드와 후속 작업 |
 |---|---|---|
-| saenuree3 | 4f82c3e38dd4 | 소셜 피드 동기화 워크플로만 있다. 기존 작업과 별도로 구현한다. |
+| saenuree3 | 4f82c3e38dd4 | 조사 당시 소셜 피드 동기화만 존재했다. 서버 중단과 함께 제거했다. |
 | Office | 07ac88ebf6c7 | Vite와 build:types, src/contracts/ports.ts. 설치된 0.1.0 소스는 ea29aecbb113이다. |
 | ERP | d1979ee36fdb | Vite lib와 tsc, contracts/v1. 설치 커밋과 일치한다. |
 | Members | e95692e1dc8d | tsc와 Vite lib, src/contracts/ports.ts. 설치된 0.1.0 소스는 fe8ebfa5c5a0이다. |
 
-세 제품은 package-lock.json과 test, build 스크립트를 갖추고 있다. 제품별 Actions 파일은 없다. 로컬 도구는 Python 3.12.4, Node 24.16.0, npm 11.13.0, uv 0.10.2다. CI 버전은 깨끗한 환경에서 설치와 빌드를 확인한 후 고정한다.
+세 제품은 package-lock.json과 test, build 스크립트를 갖추고 있다. 최초 조사 시 제품별 Actions 파일은 없었다. 로컬 도구는 Python 3.12.4, Node 24.16.0, npm 11.13.0, uv 0.10.2다. CI 버전은 깨끗한 환경에서 설치와 빌드를 확인한 후 고정한다.
 
 | 요구사항 | 기존 기반과 현재 범위 | 남은 작업 |
 |---|---|---|
 | PRD-001~009 | 각 package.json, lockfile | 2·4단계에 태그 검증, 자동 빌드, 게시, 알림 구현 |
 | HUB-001~004 | scripts/hanabok/verify_release.py에서 로컬 입력 대조, 해시 및 tgz 검사 | 3단계에 신뢰한 저장소에서 안정 Release와 태그 대상 커밋을 별도 조회하고 이벤트·수동·정기 실행 연결 |
 | HUB-005~007 | products.json 기준 중복, 동일 버전 충돌, 하향 차단 | 직렬화, 격리 설치, 잠금 파일 갱신, Members 조합 변경 검증 |
-| HUB-008~011 | scripts/check_hanabok.ps1, backend/workspace/test_hanabok_contracts.py, frontend 테스트 | Linux 검증, 실제 로드 확인, 실패 보고, 후보 PR, 최신 main 필수 검사 |
+| HUB-008~011 | scripts/check_hanabok.ps1, Firestore 규칙, frontend 테스트 | Linux 검증, 실제 로드 확인, 실패 보고, 후보 PR, 최신 main 필수 검사 |
 | HUB-012~013 | docs/CLOUDFLARE_DEPLOY.md와 9절 | 외부 자동 배포 설정 실사, 승인 분리, 배포 기록과 복구 리허설 |
 
-backend/config/database.py는 환경 변수 외에 루트 .env의 DATABASE_URL도 읽을 수 있다. CI는 운영 설정을 주입하지 않고 격리 DB를 명시한다. SQLite 빠른 검사에는 DB_ENGINE=sqlite3과 빈 DATABASE_URL을 사용한다. PostgreSQL 전용 시험은 별도의 임시 서비스에서 수행한다.
+현재 3단계 실행 기준은 8.2절과 20절을 따른다.
 
 ### 19.2 계약 해시와 호환성
 
@@ -589,6 +584,15 @@ CLI는 순서대로 manifest와 tgz 경로를 받고 --product, --repository, --
 
 같은 제품·버전·커밋·해시와 호스트 기준 커밋의 실패 이력을 유지한다. 네트워크 일시 오류만 최초 시도 후 최대 2회 재시도한다. 무결성·권한·계약 오류는 즉시 차단하고 동일 후보의 반복 PR 생성을 금지한다. 승인된 수동 재검사와 사유를 남기는 버전 건너뛰기를 지원한다. 다른 제품은 차단된 제품의 기존 고정 버전을 유지한 조합으로 재검증한다. 성공한 조합만 단일 후보 PR에 반영한다. 실제 배포 성공 후 마지막 정상 조합을 기록하고 직전 기록을 복구용으로 보존한다.
 
+## 20. v1.2 호스트 자동 업데이트 운영 준비
+
+- Office의 웹 패키지 검사와 태그 출시 워크플로를 도입했다. 기존 버전 0.1.0은 유지한다. 제품 출시와 호스트 통합은 각각 검증한다.
+- hanabok-sync.yml은 매일 한국 시각 10시 17분, 제품 알림 또는 수동 실행에서 세 제품을 조회한다. 수동 입력은 제품 ID와 안정 태그를 함께 지정하거나 둘 다 비운다.
+- 릴리스 메타데이터에서 태그 커밋과 자산 ID를 확인한다. 준비 작업은 임시 폴더에서 잠금 파일을 갱신한다. 통합 검증은 별도 러너가 같은 산출물로 수행한다. 검증된 조합만 automation/hanabok-packages 브랜치로 제안한다. 수동 변경이나 main 변경이 확인되면 중단한다.
+- 호스트 전용 GitHub App에 저장소 콘텐츠와 PR 쓰기 권한을 부여하고 HANABOK_PR_APP_ID 변수와 HANABOK_PR_APP_PRIVATE_KEY 비밀값을 설정한다. 제품 알림용 앱 키와 분리한다. main에 최신 기준 통합 검사를 필수로 지정하고 브랜치 보호와 배포 트리거를 확인한 뒤 활성화한다.
+- 설치된 Office 빌드와 호스트가 같은 상위 폴더에 있을 때 `python -m scripts.hanabok.rehearse_office`로 임시 패치 버전을 시험한다. 실제 게시, 브랜치 변경, PR 생성은 수행하지 않는다.
+- 향후 보완할 사항은 실패 이력의 영속화와 제품별 격리 재시도다. 현재는 하나의 검증 실패로 그 실행의 전체 후보를 중단한다. 실제 원격 이벤트에서 PR 생성·재실행까지 확인하기 전에는 AT-01과 AT-06을 완료로 표시하지 않는다.
+
 ---
 
-**제품 개발은 독립적으로 진행하고, 패키지 출시와 통합 검증은 자동화하며, 운영에는 승인 후 반영한다.**
+**운영 데이터와 권한을 보존하고, 검증된 웹 패키지만 검토 대상으로 제안한다.**

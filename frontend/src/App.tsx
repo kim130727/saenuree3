@@ -38,7 +38,6 @@ import { workspaceApi } from "./api/client";
 import { ApprovalSubmitModal } from "./components/ApprovalSubmitModal";
 import { BulletinCmsWorkspace } from "./components/BulletinCmsWorkspace";
 import { ChurchDataWorkspace } from "./components/ChurchDataWorkspace";
-import { LoginView } from "./components/LoginView";
 import { MeetingWorkspace } from "./components/MeetingWorkspace";
 import { PublicChurchHome } from "./components/PublicChurchHome";
 import { TemplatesWorkspace } from "./components/TemplatesWorkspace";
@@ -297,27 +296,6 @@ export function App() {
     location.replace(entry.next || "/?workspace=home");
   }, [entry, me?.authenticated]);
 
-  const handleLogin = async (username: string, password: string) => {
-    const res = await workspaceApi.login(username, password);
-    setMe(res);
-    setViewMode("workspace");
-  };
-
-  const handleSignup = async (payload: {
-    username: string;
-    fullName: string;
-    email: string;
-    password: string;
-    passwordConfirm: string;
-  }) => {
-    await workspaceApi.signup(payload);
-    try {
-      await handleLogin(payload.username, payload.password);
-    } catch {
-      throw new Error("회원가입을 완료했습니다. 로그인 화면에서 다시 로그인해 주세요.");
-    }
-  };
-
   const handleLogout = async () => {
     try {
       await workspaceApi.logout();
@@ -521,12 +499,7 @@ export function App() {
 
   if (viewMode === "public") {
     return (
-      <PublicChurchHome
-        isAuthenticated={Boolean(me?.authenticated)}
-        onEnterWorkspaceOrLogin={() =>
-          setViewMode("workspace")
-        }
-      />
+      <PublicChurchHome />
     );
   }
 
@@ -543,15 +516,7 @@ export function App() {
   }
 
   if (!me?.authenticated || !me.user || viewMode === "login") {
-    return (
-      <LoginView
-        initialMode={entry.auth === "signup" ? "signup" : "login"}
-        churchName={me?.church.name || "새누리3교회"}
-        onLogin={handleLogin}
-        onSignup={handleSignup}
-        onBackToHome={showPublicHome}
-      />
-    );
+    return <PublicChurchHome />;
   }
 
   const renderEditorPanel = (openedDoc: typeof openTabs[number], fullScreen = false) => {

@@ -1,14 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { OfficeStorage } from "./adapters/office/storage";
-import { workspaceApi } from "./api/client";
-import App from "./App";
-import "./host/services";
+import { ChurchHome } from "./host/ChurchHome";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <OfficeStorage.Provider value={workspaceApi}><App /></OfficeStorage.Provider>
+    <ChurchHome />
   </StrictMode>
 );
 

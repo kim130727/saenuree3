@@ -15,7 +15,7 @@ export interface WorkspacePreferences {
   updatedAt: Timestamp;
 }
 
-// Constructing a reference does not read data or assume a Django session is a Firebase UID.
+// Constructing a reference does not read data.
 export function hostCollections(app: FirebaseApp) {
   if (app.options.projectId !== "saenuree3") throw new Error("잘못된 Firestore 프로젝트입니다.");
   const church = doc(getFirestore(app), churchPath);

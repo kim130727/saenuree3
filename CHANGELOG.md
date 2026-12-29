@@ -4,6 +4,12 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 공개 홈에 Firebase 이메일 회원가입·로그인·로그아웃과 에뮬레이터 시험을 추가했다. [ADR-024](docs/DECISIONS.md)
+
+- 기존 앱 서버와 SQL 연동을 제거했다. 공개 홈페이지를 유지하고 기존 문서·결재 서비스를 중단했다. [ADR-023](docs/DECISIONS.md)
+
+- 웹 패키지 후보 생성과 PR 검증에 로컬 Firestore 권한 검사를 추가했다. [자동 업데이트 v1.2](docs/HANABOK_AUTO_UPDATE_SPEC.md) · [ADR-022](docs/DECISIONS.md)
+
 - 하나복 자동 업데이트 v1.1의 로컬 릴리스 검증기, JSON 스키마와 가상 패키지 테스트를 추가했다. [ADR-021](docs/DECISIONS.md)
 
 - 새누리3교회 전용 Firestore 기본 DB에 [공통 경로와 권한 규칙](docs/HANABOK_FIRESTORE.md), 조회 색인과 로컬 에뮬레이터 검사를 추가했다. 기존 업무 데이터는 이전하지 않았다.

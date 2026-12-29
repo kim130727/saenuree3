@@ -1,5 +1,7 @@
 # 기존 `eapproval` 전자결재 통합 설계 (`EAPPROVAL_INTEGRATION.md`)
 
+> **이전 설계 기록** · 기존 서버 연결과 업무 기능을 중단했다. 이 문서의 서버 실행·배포 절차는 현재 적용하지 않는다. [현재 실행 방법](../README.md)
+
 ## 1. 기존 시스템 분석 결과 (`eapproval/`)
 - **모델**: `accounts.Profile`, `approvals.Document`, `approvals.DocumentLine`, `approvals.Attachment`
 - **상태 전이**: `DRAFT` → `SUBMITTED`/`IN_PROGRESS` → `COMPLETED` 또는 `REJECTED`

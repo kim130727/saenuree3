@@ -64,22 +64,8 @@ export interface Detail extends Summary {
   history: { action: string; stamp: string; name: string; note: string }[];
 }
 
-export async function api<T>(op: string, data: object = {}): Promise<T> {
-  const res = await fetch("/api/eapproval/" + op, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    cache: "no-store",
-  });
-  if (!res.headers.get("content-type")?.includes("application/json"))
-    throw Error("전자결재 서버 연결을 확인하세요.");
-  const result = await res.json();
-  if (!res.ok) {
-    if (res.status === 401 && op !== "login" && op !== "me") location.assign(accounts + "login/");
-    throw Error(result.error || "처리하지 못했습니다.");
-  }
-  return result;
+export async function api<T>(_op: string, _data: object = {}): Promise<T> {
+  throw new Error("전자결재 서비스가 중단되었습니다.");
 }
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "다시 시도해 주세요.");
 export const formatDate = (iso: string) =>

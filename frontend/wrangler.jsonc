@@ -9,24 +9,7 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*",
-      "/accounts/*",
-      "/approvals/*",
-      "/admin/*",
-      "/static/*",
-      "/media/*"
-    ]
+    "run_worker_first": true
   },
-  "main": "./worker/django.mjs",
-  "ratelimits": [
-    {
-      "name": "EA_AUTH",
-      "namespace_id": "7314",
-      "simple": {
-        "limit": 12,
-        "period": 60
-      }
-    }
-  ]
+  "main": "./worker/static.mjs"
 }

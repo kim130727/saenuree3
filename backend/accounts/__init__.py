@@ -1,2 +1,0 @@
-# accounts/__init__.py
-# (empty)
