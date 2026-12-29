@@ -161,9 +161,9 @@ Worker와 Vite는 회원 로그인과 가입 주소의 GET 요청에 업무 공�
 - 자동 업데이트 시 런타임 의존성 허용 목록, 배포 파일 형식 및 JS의 직접 저장 흔적을 검사한다. 기존 Office 0.1.0의 고정 해시와 일치하는 재검사만 로컬 저장 흔적을 허용한다. 문자열 검사는 코드 리뷰나 Firestore 권한 규칙을 대체하지 않는다.
 - 제품 패키지 변경과 복구는 Firebase 설정, 규칙, 데이터 변경을 포함하지 않는다.
 
-## ADR-026 — 운영 승인 배포 분리 및 배포·복구 기록 규격 (2026-12-29)
+## ADR-026 — 운영 배포 자동화(검증 선행) 및 배포·복구 기록 규격 (2026-12-29)
 
-- 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)는 `workflow_dispatch`로만 실행하며 `main` 병합이 자동 배포로 이어지지 않게 한다. 지정한 40자 `target_sha`가 `main` HEAD와 일치하는지 확인하고 통합 검증을 통과한 뒤에만 `environment: production` 승인 단계로 진행한다.
+- 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)는 `main` 푸시(`push: branches: [main]`) 및 수동 실행(`workflow_dispatch`)으로 실행하며, 반드시 통합 검증(`verify`)을 통과한 뒤에만 `environment: production`으로 배포한다. `pull_request`에서는 절대 배포하지 않는다.
 - 배포 대상은 Cloudflare Workers 정적 자산(`wrangler.jsonc`)으로 한정하며, 웹 패키지 배포 및 롤백 경로에서 `firebase deploy`나 Firestore 규칙·데이터 변경을 실행하지 않는다.
 - 모든 배포 시도와 결과(`PENDING`, `DEPLOYED`, `DEPLOY_FAILED`, `ROLLED_BACK`)는 `schemas/deployment-record.schema.json` 규격으로 기록해 아티팩트로 보존하고, 실패 시 `scripts/hanabok/prepare_rollback.py`로 직전 검증 커밋의 웹 패키지 조합만 격리 추출해 재검증 후 복구한다.
 

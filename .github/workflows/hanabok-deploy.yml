@@ -1,10 +1,12 @@
-name: Hanabok approved production deploy
+name: Hanabok production deploy
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       target_sha:
-        description: Exact 40-character main commit SHA to deploy
-        required: true
+        description: Exact 40-character main commit SHA to deploy (optional; defaults to main HEAD)
+        required: false
         type: string
       previous_commit:
         description: Last known-good host commit SHA for rollback tracking (optional)
@@ -12,8 +14,8 @@ on:
         type: string
       reason:
         description: Deployment or rollback reason
-        required: true
-        default: Approved web package deployment
+        required: false
+        default: Manual web package deployment
         type: string
       rollback_of:
         description: Failed deployment ID if this run is a rollback (optional)
@@ -35,8 +37,8 @@ jobs:
     steps:
       - name: Verify exact target commit on main
         env:
-          TARGET_SHA: ${{ inputs.target_sha }}
-          PREVIOUS_COMMIT: ${{ inputs.previous_commit }}
+          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
+          PREVIOUS_COMMIT: ${{ inputs.previous_commit || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: |
           set -euo pipefail
           [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::target_sha must be a 40-char lowercase SHA"; exit 1; }
@@ -46,7 +48,7 @@ jobs:
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ inputs.target_sha }}
+          ref: ${{ inputs.target_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -63,10 +65,10 @@ jobs:
           python3 scripts/hanabok/check_hanabok_ci.py
       - name: Create pre-deployment record
         env:
-          TARGET_SHA: ${{ inputs.target_sha }}
-          PREVIOUS_COMMIT: ${{ inputs.previous_commit }}
-          REASON: ${{ inputs.reason }}
-          ROLLBACK_OF: ${{ inputs.rollback_of }}
+          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
+          PREVIOUS_COMMIT: ${{ inputs.previous_commit || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
+          REASON: ${{ inputs.reason || 'Automatic main push deployment after verification' }}
+          ROLLBACK_OF: ${{ inputs.rollback_of || '' }}
         run: |
           python3 -m scripts.hanabok.deploy_record create \
             --output "$RUNNER_TEMP/deploy-record.json" \
@@ -95,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ inputs.target_sha }}
+          ref: ${{ inputs.target_sha || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

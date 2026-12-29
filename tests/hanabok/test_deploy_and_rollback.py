@@ -232,12 +232,13 @@ class RollbackTests(unittest.TestCase):
 
 
 class DeployWorkflowGuardrailTests(unittest.TestCase):
-    def test_deploy_workflow_requires_manual_approval_and_excludes_firebase_deploy(self):
+    def test_deploy_workflow_verifies_main_push_and_excludes_firebase_deploy(self):
         workflow = (ROOT / ".github/workflows/hanabok-deploy.yml").read_text("utf8")
-        # AT-13: no automatic push or pull_request deployment trigger
+        # Verified main push auto-deploy + manual dispatch rollback; never deploy directly from PRs
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("\n  push:", workflow)
+        self.assertIn("\n  push:\n    branches: [main]", workflow)
         self.assertNotIn("\n  pull_request:", workflow)
+        self.assertIn("needs: verify", workflow)
         self.assertIn("environment: production", workflow)
         # AT-17: never deploys Firebase rules, indexes, or DB
         self.assertNotIn("firebase deploy", workflow)

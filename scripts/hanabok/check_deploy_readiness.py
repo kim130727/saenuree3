@@ -44,15 +44,16 @@ def check_local(root=ROOT):
         text = deploy_wf.read_text("utf8")
         ok = (
             "workflow_dispatch:" in text
-            and "\n  push:" not in text
+            and "\n  push:\n    branches: [main]" in text
             and "\n  pull_request:" not in text
+            and "needs: verify" in text
             and "environment: production" in text
             and "firebase deploy" not in text
         )
         checks.append(_check(
             "workflow_guardrails",
             "PASS" if ok else "FAIL",
-            "hanabok-deploy.yml enforces manual approval and excludes Firebase deploy"
+            "hanabok-deploy.yml verifies before production deploy and excludes Firebase deploy"
             if ok else "hanabok-deploy.yml guardrail violation",
         ))
     else:
