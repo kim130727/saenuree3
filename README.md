@@ -2,7 +2,7 @@
 
 [**하나복 통합 개발 기획안**](docs/HANABOK_PLAN.md) · [저장소별 첫 개발 지침](docs/HANABOK_ARCHITECTURE.md) · [API 규격](docs/HANABOK_API_CONTRACTS.md) · [버전 관리와 로컬 검사](docs/HANABOK_VERSION_POLICY.md)
 
-현재 웹 앱은 새누리3교회 공개 홈페이지를 제공한다. 교회 소개와 문의처는 로그인 없이 이용할 수 있다. [Firebase 이메일 회원가입과 로그인](docs/HANABOK_FIRESTORE.md)은 웹 설정이 있을 때 활성화된다. 문서 열기·저장, 전자결재, 교적·재정 업무, 주보 및 소셜 피드 자동 갱신은 대체 기능 개발 전까지 중단한다.
+현재 웹 앱은 **새누리3교회 독립 공개 홈페이지**를 제공합니다. 교회 소개와 문의처는 로그인 없이 이용할 수 있으며, Office·ERP·Members 통합 업무 기능은 플러그인 조립 방식을 폐기하고 **하나복 공용 멀티테넌트 웹앱(`hanabok-os`)**으로 전환했습니다. 홈페이지 상단의 `하나복 업무 포털` 링크(`VITE_HANABOK_APP_URL`)를 통해 새누리3교회 전용 DB(Firebase)와 비공개 Storage(Backblaze B2)에 연결됩니다.
 
 ## 개발 구조
 

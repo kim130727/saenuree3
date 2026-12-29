@@ -39,6 +39,10 @@ function parseRoute(): PageRoute {
   return { kind: "home" };
 }
 
+const HANABOK_APP_URL =
+  (import.meta.env.VITE_HANABOK_APP_URL as string | undefined)?.trim() ||
+  "https://hanabok-os.pages.dev/c/saenuree3";
+
 export function ChurchHome() {
   const [page, setPage] = useState<PageRoute>(parseRoute);
   const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null);
@@ -206,19 +210,13 @@ export function ChurchHome() {
             <span role="status">계정 확인 중…</span>
           ) : user ? (
             <>
-              {accessState.status === "approved" && (
-                <a
-                  href="#workspace/office"
-                  className="rounded-xl bg-emerald-800 px-3 py-2 text-white hover:bg-emerald-900"
-                >
-                  업무 공간
-                </a>
-              )}
               <a
-                href="#updates"
-                className="hidden lg:inline-block rounded-xl border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-50"
+                href={HANABOK_APP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-emerald-800 px-3 py-2 text-white hover:bg-emerald-900"
               >
-                업데이트 현황
+                하나복 업무 포털
               </a>
               <span className="hidden lg:block max-w-48 truncate">{user.email}</span>
               <button onClick={logout} className="rounded-xl border border-emerald-800 px-3">
@@ -228,6 +226,14 @@ export function ChurchHome() {
             </>
           ) : auth ? (
             <>
+              <a
+                href={HANABOK_APP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hidden sm:inline-block rounded-xl border border-emerald-800 px-3 py-2 text-emerald-900 hover:bg-emerald-50"
+              >
+                업무 포털
+              </a>
               <a href="#login" className="py-3">
                 로그인
               </a>
@@ -236,7 +242,17 @@ export function ChurchHome() {
               </a>
             </>
           ) : (
-            <a href="tel:0428260699">전화 문의</a>
+            <>
+              <a
+                href={HANABOK_APP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-emerald-800 px-3 py-2 text-white hover:bg-emerald-900"
+              >
+                하나복 업무 포털
+              </a>
+              <a href="tel:0428260699">전화 문의</a>
+            </>
           )}
         </div>
       }
