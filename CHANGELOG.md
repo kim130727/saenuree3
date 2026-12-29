@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 하나복 자동 업데이트 v1.1의 로컬 릴리스 검증기, JSON 스키마와 가상 패키지 테스트를 추가했다. [ADR-021](docs/DECISIONS.md)
+
 - 새누리3교회 전용 Firestore 기본 DB에 [공통 경로와 권한 규칙](docs/HANABOK_FIRESTORE.md), 조회 색인과 로컬 에뮬레이터 검사를 추가했다. 기존 업무 데이터는 이전하지 않았다.
 
 - saenuree3 본체에 단일 Firebase 웹 앱 초기화와 Office·ERP·Members 패키지 연결을 추가했다. 별도 제품 DB 없이 기존 호스트 API를 사용한다. [ADR-019](docs/DECISIONS.md)

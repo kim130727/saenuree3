@@ -13,6 +13,10 @@
 
 `products.json`의 `source=package`는 `frontend/vendor/`의 검증한 압축 패키지를 사용한다는 뜻이다. 제품 버전이 같아도 커밋과 SHA-256을 대조한다. `approval-erp.members`는 호스트가 함께 검증할 교적 버전이며 두 React 패키지 사이에 직접 의존성을 두지 않는다. 독립 제품은 각각 `MAJOR.MINOR.PATCH`와 `v0.1.0` 형식의 태그를 사용한다. 0.x에서 호환성을 깨면 마이너 버전과 이관 지침을 갱신한다. 1.0 이후에는 호환성 파괴, 호환 기능 추가, 수정에 각각 메이저·마이너·패치를 올린다.
 
+## 자동 업데이트용 릴리스 검사
+
+[자동 업데이트 v1.1](HANABOK_AUTO_UPDATE_SPEC.md#19-v11-구현-기준과-진행-기록)의 계약 해시와 태그 규칙을 적용한다. 루트에서 `python -m unittest discover -s tests/hanabok -v`로 가상 릴리스와 기존 vendor 조합을 확인한다. 설치와 통합 검증은 별도 단계다.
+
 ## 현재 호스트에서 실행 가능한 검사
 
 Windows PowerShell 저장소 루트에서 실행한다. 의존성이 설치되어 있으면 마지막 줄만 실행한다.
