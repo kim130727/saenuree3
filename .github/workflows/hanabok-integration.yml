@@ -1,13 +1,8 @@
-name: Hanabok integration
+name: Saenuree3 CI
 on:
   pull_request:
     branches: [main]
   merge_group:
-  workflow_call:
-    inputs:
-      candidate:
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -20,10 +15,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: inputs.candidate != ''
-        with:
-          name: ${{ inputs.candidate }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.16.0'
@@ -32,8 +23,13 @@ jobs:
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           npm install --prefix "$RUNNER_TEMP/firestore-tools" --ignore-scripts --no-fund --no-audit firebase-tools@14.27.0
           echo "$RUNNER_TEMP/firestore-tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Verify packages, web build, Firebase Auth and Firestore rules
-        run: |
-          python3 -m pip install -r scripts/hanabok/requirements.txt
-          python3 -m unittest discover -s tests/hanabok -v
-          python3 scripts/hanabok/check_hanabok_ci.py
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+      - name: Run frontend unit tests
+        run: npm --prefix frontend test
+      - name: Run Firebase Auth and Firestore rules tests
+        env:
+          FIREBASE_CLI_DISABLE_USAGE: 'true'
+        run: firebase emulators:exec --only auth,firestore --project demo-saenuree3 "npm --prefix frontend run test:firebase"
+      - name: Build frontend bundle
+        run: npm --prefix frontend run build

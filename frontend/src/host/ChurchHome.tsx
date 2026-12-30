@@ -2,7 +2,6 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { LoginView } from "../components/LoginView";
 import { PublicChurchHome } from "../components/PublicChurchHome";
-import { AdminUpdateStatusView } from "./AdminUpdateStatusView";
 import type { ChurchSettings } from "./firestore";
 import type { UserProfileSummary } from "./ports";
 import { auth, workspacePorts } from "./services";
@@ -14,7 +13,6 @@ type PageRoute =
   | { kind: "home" }
   | { kind: "login" }
   | { kind: "signup" }
-  | { kind: "updates" }
   | { kind: "workspace"; section: WorkspaceSection };
 
 type AccessState =
@@ -29,7 +27,6 @@ function parseRoute(): PageRoute {
   const path = location.pathname.replace(/[/]$/, "");
   if (location.hash === "#signup" || path === "/accounts/signup") return { kind: "signup" };
   if (location.hash === "#login" || path === "/accounts/login") return { kind: "login" };
-  if (location.hash === "#updates") return { kind: "updates" };
   if (location.hash === "#workspace" || location.hash.startsWith("#workspace/")) {
     const sub = location.hash.slice("#workspace/".length);
     const section: WorkspaceSection =
@@ -115,10 +112,6 @@ export function ChurchHome() {
     } catch {
       setLogoutError(true);
     }
-  }
-
-  if (page.kind === "updates") {
-    return <AdminUpdateStatusView userEmail={user?.email ?? null} />;
   }
 
   if ((page.kind === "login" || page.kind === "signup") && user === null) {

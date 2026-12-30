@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 하나복 공용 멀티테넌트 웹앱(`hanabok-os`) 전환에 따라 구 플러그인(`.tgz`) 자동 동기화 워크플로(`.github/workflows/hanabok-sync.yml`), `products.json`, `scripts/hanabok*`, `scripts/check_hanabok.ps1`, `tests/hanabok/`, `schemas/` 및 구 업데이트 현황 화면(`AdminUpdateStatusView`)을 제거하고, `.github/workflows/hanabok-integration.yml`과 `.github/workflows/hanabok-deploy.yml`을 `saenuree3` 자체 테스트·빌드·Cloudflare Workers 배포 기준으로 분리·경량화했다.
+
 - 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)를 `main` 푸시 시 통합 검증(`verify`) 통과 후 자동 배포되도록 전환하고, 공개 홈 상단 배너 정리 및 승인 계정용 읽기·조회 업무 공간(`WorkspaceReadOnlyView`)을 연결했다. [ADR-026](docs/DECISIONS.md)
 
 - 7단계 관리자 업데이트 현황 화면(`/#updates`), 원격 배포 준비 점검 CLI(`scripts/hanabok/check_deploy_readiness.py`)·체크리스트(`docs/PRODUCTION_DEPLOY_CHECKLIST.md`), 규칙 준수 Firebase 문서·전자결재 호스트 포트(`frontend/src/host/ports.ts`)와 테스트를 추가했다. [ADR-027](docs/DECISIONS.md)

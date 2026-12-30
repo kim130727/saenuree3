@@ -1,4 +1,4 @@
-name: Hanabok production deploy
+name: Saenuree3 production deploy
 on:
   push:
     branches: [main]
@@ -8,18 +8,10 @@ on:
         description: Exact 40-character main commit SHA to deploy (optional; defaults to main HEAD)
         required: false
         type: string
-      previous_commit:
-        description: Last known-good host commit SHA for rollback tracking (optional)
-        required: false
-        type: string
       reason:
         description: Deployment or rollback reason
         required: false
-        default: Manual web package deployment
-        type: string
-      rollback_of:
-        description: Failed deployment ID if this run is a rollback (optional)
-        required: false
+        default: Manual homepage deployment
         type: string
 
 permissions:
@@ -38,14 +30,10 @@ jobs:
       - name: Verify exact target commit on main
         env:
           TARGET_SHA: ${{ inputs.target_sha || github.sha }}
-          PREVIOUS_COMMIT: ${{ inputs.previous_commit || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: |
           set -euo pipefail
           [[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::target_sha must be a 40-char lowercase SHA"; exit 1; }
           [[ "$TARGET_SHA" == "$GITHUB_SHA" ]] || { echo "::error::main HEAD ($GITHUB_SHA) does not match target_sha ($TARGET_SHA)"; exit 1; }
-          if [[ -n "$PREVIOUS_COMMIT" ]]; then
-            [[ "$PREVIOUS_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::previous_commit must be a 40-char lowercase SHA"; exit 1; }
-          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.target_sha || github.sha }}
@@ -58,35 +46,14 @@ jobs:
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           npm install --prefix "$RUNNER_TEMP/firestore-tools" --ignore-scripts --no-fund --no-audit firebase-tools@14.27.0
           echo "$RUNNER_TEMP/firestore-tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Run full integration verification before approval
-        run: |
-          python3 -m pip install -r scripts/hanabok/requirements.txt
-          python3 -m unittest discover -s tests/hanabok -v
-          python3 scripts/hanabok/check_hanabok_ci.py
-      - name: Create pre-deployment record
+      - name: Verify web tests, Firebase Auth, Firestore rules, and build
         env:
-          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
-          PREVIOUS_COMMIT: ${{ inputs.previous_commit || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
-          REASON: ${{ inputs.reason || 'Automatic main push deployment after verification' }}
-          ROLLBACK_OF: ${{ inputs.rollback_of || '' }}
+          FIREBASE_CLI_DISABLE_USAGE: 'true'
         run: |
-          python3 -m scripts.hanabok.deploy_record create \
-            --output "$RUNNER_TEMP/deploy-record.json" \
-            --deployment-id "gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            --host-commit "$TARGET_SHA" \
-            --previous-commit "$PREVIOUS_COMMIT" \
-            --actor "$GITHUB_ACTOR" \
-            --environment production \
-            --reason "$REASON" \
-            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-            --rollback-of "$ROLLBACK_OF" \
-            --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: hanabok-deploy-record-${{ github.run_id }}-${{ github.run_attempt }}-pending
-          path: ${{ runner.temp }}/deploy-record.json
-          retention-days: 90
-          if-no-files-found: error
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend test
+          firebase emulators:exec --only auth,firestore --project demo-saenuree3 "npm --prefix frontend run test:firebase"
+          npm --prefix frontend run build
 
   deploy:
     needs: verify
@@ -99,17 +66,11 @@ jobs:
         with:
           ref: ${{ inputs.target_sha || github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: hanabok-deploy-record-${{ github.run_id }}-${{ github.run_attempt }}-pending
-          path: ${{ runner.temp }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.16.0'
-      - name: Install automation verifier and Wrangler CLI
+      - name: Install Wrangler CLI
         run: |
-          python3 -m pip install -r scripts/hanabok/requirements.txt
-          python3 -m scripts.hanabok.deploy_record verify "$RUNNER_TEMP/deploy-record.json"
           npm install --prefix "$RUNNER_TEMP/wrangler-tools" --ignore-scripts --no-fund --no-audit wrangler@4
           echo "$RUNNER_TEMP/wrangler-tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Build static web bundle
@@ -119,6 +80,7 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_RHWP_STUDIO_URL: ${{ vars.VITE_RHWP_STUDIO_URL }}
+          VITE_HANABOK_APP_URL: ${{ vars.VITE_HANABOK_APP_URL }}
         run: |
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
           npm --prefix frontend run build
@@ -132,27 +94,23 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_RHWP_STUDIO_URL: ${{ vars.VITE_RHWP_STUDIO_URL }}
+          VITE_HANABOK_APP_URL: ${{ vars.VITE_HANABOK_APP_URL }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN secret is required"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID variable is required"; exit 1; }
           wrangler deploy --config wrangler.jsonc
-      - name: Record successful deployment
-        if: success()
-        run: |
-          python3 -m scripts.hanabok.deploy_record update "$RUNNER_TEMP/deploy-record.json" \
-            --status DEPLOYED \
-            --summary "$GITHUB_STEP_SUMMARY"
-      - name: Record failed deployment and rollback guidance
-        if: failure()
-        run: |
-          python3 -m scripts.hanabok.deploy_record update "$RUNNER_TEMP/deploy-record.json" \
-            --status DEPLOY_FAILED \
-            --reason "Cloudflare Workers deployment failed; see run log and prepare rollback" \
-            --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Write deployment summary
         if: always()
-        with:
-          name: hanabok-deploy-record-${{ github.run_id }}-${{ github.run_attempt }}-final
-          path: ${{ runner.temp }}/deploy-record.json
-          retention-days: 90
-          if-no-files-found: error
+        env:
+          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
+          REASON: ${{ inputs.reason || 'Automatic main push deployment after verification' }}
+          DEPLOY_OUTCOME: ${{ steps.cf_deploy.outcome }}
+        run: |
+          {
+            echo "## Saenuree3 Production Deployment"
+            echo ""
+            echo "- **Outcome**: \`$DEPLOY_OUTCOME\`"
+            echo "- **Commit**: \`$TARGET_SHA\`"
+            echo "- **Actor**: \`$GITHUB_ACTOR\`"
+            echo "- **Reason**: $REASON"
+          } >> "$GITHUB_STEP_SUMMARY"

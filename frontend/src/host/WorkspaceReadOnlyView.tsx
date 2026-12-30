@@ -108,12 +108,6 @@ export default function WorkspaceReadOnlyView({
           </div>
 
           <div className="flex items-center gap-2 text-sm">
-            <a
-              href="#updates"
-              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              업데이트 현황
-            </a>
             <button
               type="button"
               onClick={onLogout}

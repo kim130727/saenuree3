@@ -9,7 +9,6 @@
 - `frontend/src/main.tsx`에서 공개 홈을 시작한다. 업무 화면 소스와 인터페이스는 후속 개발용이며 현재 배포 번들에서 제외한다.
 - `frontend/worker/static.mjs`는 정적 자산을 제공한다. 기존 업무 API에 대한 요청은 외부로 전달하지 않는다.
 - [Firebase 설정과 Firestore 규칙](docs/HANABOK_FIRESTORE.md)은 호스트에서 관리한다. 운영 데이터는 이관하지 않았다.
-- Office·ERP·Members 패키지는 [자동 업데이트 검증](docs/HANABOK_AUTO_UPDATE_SPEC.md)을 거친다.
 - `backend/`에 남은 기존 첨부·이미지 파일은 보존 자료다. 웹에 게시하거나 테스트 데이터로 사용하지 않는다.
 
 ## 로컬 실행
