@@ -4,6 +4,8 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ## [Unreleased]
 
+- 구 플러그인 패키지(`frontend/vendor/hanabok-*.tgz`, `@hanabok/*` 의존성)와 호스트 내 읽기 전용 업무 공간(`WorkspaceReadOnlyView`, `Host{Office,Erp,Members}Panel`, `productAdapters`, `src/plugins/*`)을 제거해 `saenuree3`를 순수 공개 홈페이지 및 `hanabok-os` 연결 구조로 경량화했다.
+
 - 하나복 공용 멀티테넌트 웹앱(`hanabok-os`) 전환에 따라 구 플러그인(`.tgz`) 자동 동기화 워크플로(`.github/workflows/hanabok-sync.yml`), `products.json`, `scripts/hanabok*`, `scripts/check_hanabok.ps1`, `tests/hanabok/`, `schemas/` 및 구 업데이트 현황 화면(`AdminUpdateStatusView`)을 제거하고, `.github/workflows/hanabok-integration.yml`과 `.github/workflows/hanabok-deploy.yml`을 `saenuree3` 자체 테스트·빌드·Cloudflare Workers 배포 기준으로 분리·경량화했다.
 
 - 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)를 `main` 푸시 시 통합 검증(`verify`) 통과 후 자동 배포되도록 전환하고, 공개 홈 상단 배너 정리 및 승인 계정용 읽기·조회 업무 공간(`WorkspaceReadOnlyView`)을 연결했다. [ADR-026](docs/DECISIONS.md)

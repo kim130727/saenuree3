@@ -44,10 +44,6 @@ import { TemplatesWorkspace } from "./components/TemplatesWorkspace";
 import { WorshipStudioWorkspace } from "./components/WorshipStudioWorkspace";
 
 const DevStudio = lazy(() => import("./devstudio/DevStudio"));
-const MembersWorkspace = lazy(() => import("./plugins/members"));
-const ErpWorkspace = lazy(() => import("./plugins/erp"));
-const OfficeWorkspace = lazy(() => import("./plugins/office"));
-const ApprovalListCard = lazy(async () => ({ default: (await import("./plugins/erp")).ApprovalListCard }));
 const studioRoute = () => /^\/dev-studio(\/admin)?\/?$/.test(window.location.pathname);
 
 const HwpEditorPanel = lazy(() => import("./components/HwpEditorPanel"));
@@ -1439,55 +1435,17 @@ export function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <ApprovalListCard
-                  title={`결재 대기 (${approvals.inbox.length})`}
-                  items={approvals.inbox}
-                  showActions
-                  onAction={async (approvalId, action) => {
-                    const comment =
-                      action === "reject"
-                        ? window.prompt("반려 사유를 입력하세요:") || "반려 처리"
-                        : "승인";
-                    await workspaceApi.actOnApproval(approvalId, action, comment);
-                    await refreshData();
-                  }}
-                />
-                <ApprovalListCard
-                  title={`내 기안 문서 (${approvals.my_documents.length})`}
-                  items={approvals.my_documents}
-                />
-                <ApprovalListCard
-                  title={`수신/열람 (${approvals.received.length})`}
-                  items={approvals.received}
-                />
-                <ApprovalListCard
-                  title={`완료 / 반려 (${approvals.completed.length + approvals.rejected.length})`}
-                  items={[...approvals.completed, ...approvals.rejected].slice(0, 10)}
-                />
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
+                전자결재·오피스·교적·행정 기능은 하나복 공용 웹앱(hanabok-os)으로 이전되었습니다.
               </div>
             </section>
             </Suspense>
           )}
 
-          {activeNav === "office" && (
-            <Suspense fallback={<p>하나복 오피스를 불러오는 중…</p>}>
-              <OfficeWorkspace key={me.user.id} me={me} onSubmitApproval={setApprovalDocTarget} />
-            </Suspense>
-          )}
-
-          {/* 교적관리 · 회원 및 조직 (Hanabok Members) */}
-          {activeNav === "members" && (
-            <Suspense fallback={<div className="p-6 text-sm text-slate-500">하나복 교적을 불러오는 중...</div>}>
-              <MembersWorkspace key={me.user.id} me={me} />
-            </Suspense>
-          )}
-
-          {/* 재정 · 예산 · 지출결의 (Hanabok ERP) */}
-          {activeNav === "erp" && (
-            <Suspense fallback={<div className="p-6 text-sm text-slate-500">하나복 행정을 불러오는 중...</div>}>
-              <ErpWorkspace key={me.user.id} />
-            </Suspense>
+          {(activeNav === "office" || activeNav === "members" || activeNav === "erp") && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+              오피스·교적·행정 업무 공간은 하나복 공용 웹앱(hanabok-os)으로 이전되었습니다.
+            </section>
           )}
 
           {/* 설정 (Hanabok Drive 연결 및 기본 폴더 지정) */}

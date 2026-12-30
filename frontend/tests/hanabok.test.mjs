@@ -82,19 +82,6 @@ test("only the host initializes a single saenuree3 Firebase web app", async () =
   }
 });
 
-test("Hanabok packages use host adapters without Firebase runtime dependencies", async () => {
-  for (const name of ["erp", "members", "office"]) {
-    const dir = new URL("../node_modules/@hanabok/" + name + "/", import.meta.url);
-    const pkg = JSON.parse(await readFile(new URL("package.json", dir), "utf8"));
-    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
-      assert.doesNotMatch(dep, /^(?:@firebase\/|firebase(?:$|-)|pg$|mysql|sqlite)/);
-    }
-    const plugin = await readFile(new URL("../src/plugins/" + name + ".tsx", import.meta.url), "utf8");
-    assert.doesNotMatch(plugin, /firebase|firestore|demo\/adapters/i);
-    assert.ok(plugin.includes("@hanabok/" + name));
-  }
-});
-
 test("host references use only the saenuree3 default database and church", async () => {
   const { initializeApp, deleteApp } = await import("firebase/app");
   const source = await readFile(new URL("../src/host/firestore.ts", import.meta.url), "utf8");
@@ -114,24 +101,4 @@ test("host references use only the saenuree3 default database and church", async
   } finally {
     await deleteApp(app);
   }
-});
-
-test("host can bundle the installed product entry points together", async () => {
-  const { build } = await import("vite");
-  const result = await build({
-    configFile: false,
-    logLevel: "error",
-    build: {
-      write: false,
-      minify: false,
-      lib: { entry: "tests/product-entry.js", formats: ["es"], fileName: "integration" },
-      rollupOptions: {
-        external: id => /^(?:react(?:-dom)?(?:\/|$)|@betteroffice\/|@rhwp\/)/.test(id),
-      },
-    },
-  });
-  const chunk = result[0].output.find(item => item.isEntry);
-  assert.deepEqual(chunk.exports.sort(), [
-    "ApprovalListCard", "ErpWorkspace", "HanabokOfficeWorkspace", "MembersWorkspace",
-  ]);
 });

@@ -1,24 +1,18 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { LoginView } from "../components/LoginView";
 import { PublicChurchHome } from "../components/PublicChurchHome";
-import type { ChurchSettings } from "./firestore";
-import type { UserProfileSummary } from "./ports";
 import { auth, workspacePorts } from "./services";
-import type { WorkspaceSection } from "./WorkspaceReadOnlyView";
-
-const WorkspaceReadOnlyView = lazy(() => import("./WorkspaceReadOnlyView"));
 
 type PageRoute =
   | { kind: "home" }
   | { kind: "login" }
-  | { kind: "signup" }
-  | { kind: "workspace"; section: WorkspaceSection };
+  | { kind: "signup" };
 
 type AccessState =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "approved"; church: ChurchSettings | null; profile: UserProfileSummary | null }
+  | { status: "approved" }
   | { status: "pending" }
   | { status: "unavailable" }
   | { status: "error" };
@@ -27,12 +21,6 @@ function parseRoute(): PageRoute {
   const path = location.pathname.replace(/[/]$/, "");
   if (location.hash === "#signup" || path === "/accounts/signup") return { kind: "signup" };
   if (location.hash === "#login" || path === "/accounts/login") return { kind: "login" };
-  if (location.hash === "#workspace" || location.hash.startsWith("#workspace/")) {
-    const sub = location.hash.slice("#workspace/".length);
-    const section: WorkspaceSection =
-      sub === "erp" || sub === "members" || sub === "office" ? sub : "office";
-    return { kind: "workspace", section };
-  }
   return { kind: "home" };
 }
 
@@ -83,11 +71,7 @@ export function ChurchHome() {
       .then((result) => {
         if (!active) return;
         if (result.approved) {
-          setAccessState({
-            status: "approved",
-            church: result.church,
-            profile: result.profile,
-          });
+          setAccessState({ status: "approved" });
         } else {
           setAccessState({ status: "pending" });
         }
@@ -105,10 +89,6 @@ export function ChurchHome() {
     setLogoutError(false);
     try {
       await signOut(auth);
-      if (page.kind === "workspace") {
-        history.replaceState(null, "", "/");
-        setPage({ kind: "home" });
-      }
     } catch {
       setLogoutError(true);
     }
@@ -116,71 +96,6 @@ export function ChurchHome() {
 
   if ((page.kind === "login" || page.kind === "signup") && user === null) {
     return <LoginView key={page.kind} auth={auth} signup={page.kind === "signup"} />;
-  }
-
-  if (page.kind === "workspace") {
-    if (user === undefined || accessState.status === "checking") {
-      return (
-        <main className="min-h-screen grid place-items-center bg-slate-50 p-6 text-sm text-slate-600">
-          업무 공간 권한을 확인하는 중입니다…
-        </main>
-      );
-    }
-    if (user === null) {
-      return <LoginView key="login" auth={auth} signup={false} />;
-    }
-    if (accessState.status !== "approved" || !workspacePorts) {
-      return (
-        <main className="min-h-screen grid place-items-center bg-slate-50 px-4 py-8">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-sm">
-            <h1 className="text-lg font-bold text-slate-900">업무 공간 승인 대기</h1>
-            <p role="status" className="text-sm text-slate-600">
-              {accessState.status === "error"
-                ? "업무 권한을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
-                : "현재 계정은 교회 업무 공간 접근 권한이 아직 승인되지 않았습니다. 교회 관리자에게 승인을 요청해 주세요."}
-            </p>
-            <div className="flex items-center gap-2 pt-2">
-              <a
-                href="#home"
-                className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900"
-              >
-                교회 홈으로
-              </a>
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                로그아웃
-              </button>
-            </div>
-          </div>
-        </main>
-      );
-    }
-
-    return (
-      <Suspense
-        fallback={
-          <main className="min-h-screen grid place-items-center bg-slate-50 p-6 text-sm text-slate-600">
-            업무 공간을 불러오는 중입니다…
-          </main>
-        }
-      >
-        <WorkspaceReadOnlyView
-          section={page.section}
-          uid={user.uid}
-          userEmail={user.email ?? null}
-          church={accessState.church}
-          profile={accessState.profile}
-          ports={workspacePorts}
-          onSelectSection={(nextSection) => {
-            location.hash = `#workspace/${nextSection}`;
-          }}
-          onLogout={logout}
-        />
-      </Suspense>
-    );
   }
 
   const notice =
