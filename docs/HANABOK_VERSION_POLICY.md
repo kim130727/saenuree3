@@ -1,6 +1,8 @@
 # 하나복 버전 관리와 통합 검증
 
-[통합 기획안](HANABOK_PLAN.md) · [저장소별 작업표](HANABOK_ARCHITECTURE.md) · [제품 목록](../products.json)
+> 패키지 조립 절차는 이전 호스트 기준이다. 현재 공개 홈페이지의 빌드와 실행은 [저장소 안내](../README.md)를 따른다.
+
+[통합 기획안](archive/HANABOK_PLAN.md) · [저장소별 작업표](archive/HANABOK_ARCHITECTURE.md) · 제품 목록 (과거 경로 `../products.json`)
 
 ## 무엇을 버전으로 관리하는가
 
@@ -15,7 +17,7 @@
 
 ## 자동 업데이트용 릴리스 검사
 
-[자동 업데이트 v1.2](HANABOK_AUTO_UPDATE_SPEC.md#82-ci-실행-환경)의 계약 해시와 태그 규칙을 적용한다. 루트에서 `python -m unittest discover -s tests/hanabok -v`로 가상 릴리스와 기존 vendor 조합을 확인한다. 설치와 통합 검증은 별도 단계다.
+[자동 업데이트 v1.2](archive/HANABOK_AUTO_UPDATE_SPEC.md#82-ci-실행-환경)의 계약 해시와 태그 규칙을 적용한다. 루트에서 `python -m unittest discover -s tests/hanabok -v`로 가상 릴리스와 기존 vendor 조합을 확인한다. 설치와 통합 검증은 별도 단계다.
 
 ## 현재 호스트에서 실행 가능한 검사
 

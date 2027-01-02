@@ -10,7 +10,7 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 - 운영 배포 워크플로(`.github/workflows/hanabok-deploy.yml`)를 `main` 푸시 시 통합 검증(`verify`) 통과 후 자동 배포되도록 전환하고, 공개 홈 상단 배너 정리 및 승인 계정용 읽기·조회 업무 공간(`WorkspaceReadOnlyView`)을 연결했다. [ADR-026](docs/DECISIONS.md)
 
-- 7단계 관리자 업데이트 현황 화면(`/#updates`), 원격 배포 준비 점검 CLI(`scripts/hanabok/check_deploy_readiness.py`)·체크리스트(`docs/PRODUCTION_DEPLOY_CHECKLIST.md`), 규칙 준수 Firebase 문서·전자결재 호스트 포트(`frontend/src/host/ports.ts`)와 테스트를 추가했다. [ADR-027](docs/DECISIONS.md)
+- 7단계 관리자 업데이트 현황 화면(`/#updates`), 원격 배포 준비 점검 CLI(`scripts/hanabok/check_deploy_readiness.py`)·체크리스트(`docs/archive/PRODUCTION_DEPLOY_CHECKLIST.md`), 규칙 준수 Firebase 문서·전자결재 호스트 포트(`frontend/src/host/ports.ts`)와 테스트를 추가했다. [ADR-027](docs/DECISIONS.md)
 
 - 6단계 운영 승인 배포 워크플로(`.github/workflows/hanabok-deploy.yml`), 배포 기록 스키마·CLI(`scripts/hanabok/deploy_record.py`), 격리 롤백 후보 생성 도구(`scripts/hanabok/prepare_rollback.py`)와 단위 테스트를 추가했다. [ADR-026](docs/DECISIONS.md)
 
@@ -20,7 +20,7 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 - 기존 앱 서버와 SQL 연동을 제거했다. 공개 홈페이지를 유지하고 기존 문서·결재 서비스를 중단했다. [ADR-023](docs/DECISIONS.md)
 
-- 웹 패키지 후보 생성과 PR 검증에 로컬 Firestore 권한 검사를 추가했다. [자동 업데이트 v1.2](docs/HANABOK_AUTO_UPDATE_SPEC.md) · [ADR-022](docs/DECISIONS.md)
+- 웹 패키지 후보 생성과 PR 검증에 로컬 Firestore 권한 검사를 추가했다. [자동 업데이트 v1.2](docs/archive/HANABOK_AUTO_UPDATE_SPEC.md) · [ADR-022](docs/DECISIONS.md)
 
 - 하나복 자동 업데이트 v1.1의 로컬 릴리스 검증기, JSON 스키마와 가상 패키지 테스트를 추가했다. [ADR-021](docs/DECISIONS.md)
 
@@ -29,7 +29,7 @@ All notable changes to Hanabok Workspace will be documented in this file.
 - saenuree3 본체에 단일 Firebase 웹 앱 초기화와 Office·ERP·Members 패키지 연결을 추가했다. 별도 제품 DB 없이 기존 호스트 API를 사용한다. [ADR-019](docs/DECISIONS.md)
 
 
-- [하나복 통합 개발 기획안](docs/HANABOK_PLAN.md)에 네 저장소의 개발 범위, 계정·교적 연결 및 지급 대기함 설계를 정리하고, v1 공통 타입과 메모리 예제를 추가했다. `scripts/check_hanabok.ps1`로 버전 조합, URL, 세션·권한, 백엔드 회귀, 프론트엔드 테스트와 빌드를 확인할 수 있다.
+- [하나복 통합 개발 기획안](docs/archive/HANABOK_PLAN.md)에 네 저장소의 개발 범위, 계정·교적 연결 및 지급 대기함 설계를 정리하고, v1 공통 타입과 메모리 예제를 추가했다. `scripts/check_hanabok.ps1`로 버전 조합, URL, 세션·권한, 백엔드 회귀, 프론트엔드 테스트와 빌드를 확인할 수 있다.
 
 - Office, ERP, Design, Community를 포함한 제품명을 Hanabok으로 통일했습니다.
 
@@ -94,7 +94,7 @@ All notable changes to Hanabok Workspace will be documented in this file.
 
 ### Added — Phase 8 & Phase 9 (2026-12-13)
 - **Phase 8 (Hanabok AI & MCP)**: 개인정보/민감정보 자동 마스킹(`pii_masker.py`), 권한 검증 및 고권한 결재 자율 실행 차단 가드레일이 적용된 교회 전용 MCP 도구 API(`/api/v1/mcp/tools/`, `/api/v1/mcp/call/`) 구현
-- **Phase 9 (모바일 PWA 및 운영 안정화)**: PWA 매니페스트(`manifest.webmanifest`)·API 비캐시 Service Worker(`sw.js`)·모바일 하단 빠른 내비게이션, 읽기 전용 백업 스크립트(`scripts/backup_eapproval.ps1`), 운영 매뉴얼(`docs/OPERATIONS_MANUAL.md`) 작성
+- **Phase 9 (모바일 PWA 및 운영 안정화)**: PWA 매니페스트(`manifest.webmanifest`)·API 비캐시 Service Worker(`sw.js`)·모바일 하단 빠른 내비게이션, 읽기 전용 백업 스크립트(`scripts/backup_eapproval.ps1`), 운영 매뉴얼(`docs/archive/OPERATIONS_MANUAL.md`) 작성
 
 ### Added — Phase 5 Expansion (2026-12-13)
 - 브라우저 네이티브 지연 로딩 `DocxEditorPanel`(`docx` MIT + `mammoth` BSD-2-Clause) 및 `PptxEditorPanel`(`jszip` MIT + `pptxgenjs` MIT) 구현
